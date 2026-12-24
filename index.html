@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1b1e26" />
+    <meta name="description" content="A Corsi block-tapping game. Watch the blocks light up, then tap them back in order." />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <title>Spatial Span</title>
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <div id="app">
+      <header>
+        <h1>Spatial Span</h1>
+        <div class="tools">
+          <div class="segmented small" role="group" data-i18n-label="language">
+            <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
+            <button type="button" data-lang="fi" lang="fi" aria-label="Suomi">FI</button>
+          </div>
+          <button type="button" class="icon" id="sound" data-i18n-label="sound">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" /><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" /><path class="off" d="m16 9.5 5 5m0-5-5 5" /></svg>
+          </button>
+          <button type="button" class="icon" id="open-history" data-i18n-label="history">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.4L4.5 8.8M4.5 4.5v4.3h4.3M12 8v4.3l2.8 1.7" /></svg>
+          </button>
+          <button type="button" class="icon" id="open-help" data-i18n-label="help">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9.2a3 3 0 1 1 4.4 2.6c-.9.5-1.4 1.1-1.4 2.2M12 17.4v.1" /><circle cx="12" cy="12" r="8.5" /></svg>
+          </button>
+        </div>
+      </header>
+
+      <dl class="stats">
+        <div><dt data-i18n="length"></dt><dd id="stat-length"></dd></div>
+        <div><dt data-i18n="best"></dt><dd id="stat-best"></dd></div>
+        <div><dt data-i18n="accuracy"></dt><dd id="stat-accuracy"></dd></div>
+        <div><dt data-i18n="drops"></dt><dd id="stat-drops"></dd></div>
+      </dl>
+
+      <main id="board" role="group" data-i18n-label="board"><canvas aria-hidden="true"></canvas></main>
+
+      <footer>
+        <p id="status" role="status"></p>
+        <div id="pips" role="img"></div>
+        <div id="setup">
+          <div class="segmented" role="group" data-i18n-label="direction">
+            <button type="button" data-direction="forward" data-i18n="forward"></button>
+            <button type="button" data-direction="reverse" data-i18n="reverse"></button>
+          </div>
+          <label class="switch"><input type="checkbox" role="switch" id="practice" /><span data-i18n="practice"></span></label>
+          <label class="switch"><input type="checkbox" role="switch" id="shift" /><span data-i18n="shift"></span></label>
+          <button type="button" class="primary" id="start"></button>
+        </div>
+        <div id="running" hidden>
+          <button type="button" class="secondary" id="replay" data-i18n="replay"></button>
+          <button type="button" class="secondary" id="end" data-i18n="end"></button>
+        </div>
+      </footer>
+    </div>
+
+    <dialog id="result" aria-labelledby="result-title">
+      <h2 id="result-title" data-i18n="resultTitle"></h2>
+      <p id="result-best" class="badge" data-i18n="newBest"></p>
+      <dl class="figures">
+        <div><dt data-i18n="maxSpan"></dt><dd id="result-span"></dd></div>
+        <div><dt data-i18n="threshold"></dt><dd id="result-threshold"></dd></div>
+        <div><dt data-i18n="accuracy"></dt><dd id="result-accuracy"></dd></div>
+      </dl>
+      <p id="result-drops"></p>
+      <div class="actions">
+        <button type="button" class="secondary" data-close data-i18n="close"></button>
+        <button type="button" class="primary" id="again" data-i18n="again"></button>
+      </div>
+    </dialog>
+
+    <dialog id="history" aria-labelledby="history-title">
+      <h2 id="history-title" data-i18n="history"></h2>
+      <dl class="figures">
+        <div><dt><span data-i18n="best"></span><br /><span data-i18n="forward"></span></dt><dd id="best-forward"></dd></div>
+        <div><dt><span data-i18n="best"></span><br /><span data-i18n="reverse"></span></dt><dd id="best-reverse"></dd></div>
+        <div><dt><br /><span data-i18n="accuracy"></span></dt><dd id="total-accuracy"></dd></div>
+      </dl>
+      <p id="no-history" data-i18n="noHistory"></p>
+      <div class="scroll" id="history-table" tabindex="0" role="region" data-i18n-label="history">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col" data-i18n="date"></th>
+              <th scope="col" data-i18n="order"></th>
+              <th scope="col" data-i18n="maxSpan"></th>
+              <th scope="col" data-i18n="threshold"></th>
+              <th scope="col" data-i18n="accuracy"></th>
+            </tr>
+          </thead>
+          <tbody id="history-rows"></tbody>
+        </table>
+      </div>
+      <div class="actions">
+        <button type="button" class="secondary" id="clear"></button>
+        <button type="button" class="primary" data-close data-i18n="close"></button>
+      </div>
+    </dialog>
+
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title" data-i18n="help"></h2>
+      <p data-i18n="help1"></p>
+      <p data-i18n="help2"></p>
+      <p data-i18n="help3"></p>
+      <p data-i18n="help4"></p>
+      <p data-i18n="help5"></p>
+      <p class="muted" data-i18n="disclaimer"></p>
+      <div class="actions"><button type="button" class="primary" data-close data-i18n="close"></button></div>
+    </dialog>
+  </body>
+</html>

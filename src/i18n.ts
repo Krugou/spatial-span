@@ -1,0 +1,151 @@
+import type { Lang } from './store.ts';
+
+const en = {
+  description: 'A Corsi block-tapping game. Watch the blocks light up, then tap them back in order.',
+  language: 'Language',
+  sound: 'Sound',
+  history: 'History',
+  help: 'How to play',
+  close: 'Close',
+  length: 'Length',
+  best: 'Best span',
+  accuracy: 'Accuracy',
+  drops: 'Step-downs',
+  direction: 'Recall order',
+  order: 'Order',
+  forward: 'Forward',
+  reverse: 'Reverse',
+  practice: 'Practice',
+  shift: 'Move blocks each round',
+  start: 'Start',
+  startPractice: 'Start practice',
+  end: 'End session',
+  replay: 'Replay once',
+  board: 'Block board',
+  block: 'Block {n}',
+  progress: '{n} of {total} tapped',
+  introForward: 'Watch the blocks, then tap them in the same order.',
+  introReverse: 'Watch the blocks, then tap them from last to first.',
+  introPractice: 'Practice: no end, one replay per round, nothing saved.',
+  watch: 'Watch',
+  recallForward: 'Tap them in the same order',
+  recallReverse: 'Tap them from last to first',
+  correct: 'Correct',
+  missRetry: 'The ringed block was next. Same length again.',
+  missDrop: 'The ringed block was next. One block shorter.',
+  missEnd: 'The ringed block was next.',
+  resultTitle: 'Session complete',
+  newBest: 'New best span',
+  maxSpan: 'Longest span',
+  threshold: 'Threshold',
+  missedTwice: 'Missed twice at: {list}',
+  again: 'Play again',
+  noHistory: 'No sessions yet. Finish one and it will show up here.',
+  date: 'Date',
+  clear: 'Clear results',
+  clearConfirm: 'Clear everything?',
+  help1: 'Blocks light up one at a time. When they stop, tap them in the same order. In Reverse, start from the last one.',
+  help2: 'You start with 3 blocks. Each correct round adds one. Two misses in a row at the same length take one away.',
+  help3: 'A session ends after the third step-down. Your longest span is the most blocks you recalled. The threshold averages the length just below each double miss.',
+  help4: 'Practice goes on until you stop, lets you replay each sequence once, and leaves your results alone.',
+  help5: 'With a keyboard, move between blocks with the arrow keys and tap with Space or Enter.',
+  disclaimer: 'This is a game based on the Corsi block-tapping task, not a clinical test. Results stay in this browser.',
+};
+
+export type Key = keyof typeof en;
+
+const fi: Record<Key, string> = {
+  description: 'Corsin palikkatehtävään perustuva muistipeli. Katso, missä järjestyksessä palikat syttyvät, ja toista järjestys.',
+  language: 'Kieli',
+  sound: 'Ääni',
+  history: 'Historia',
+  help: 'Peliohje',
+  close: 'Sulje',
+  length: 'Pituus',
+  best: 'Ennätys',
+  accuracy: 'Tarkkuus',
+  drops: 'Pudotukset',
+  direction: 'Toistojärjestys',
+  order: 'Suunta',
+  forward: 'Etuperin',
+  reverse: 'Takaperin',
+  practice: 'Harjoittelu',
+  shift: 'Siirrä palikoita joka kierroksella',
+  start: 'Aloita',
+  startPractice: 'Aloita harjoittelu',
+  end: 'Lopeta peli',
+  replay: 'Näytä kerran uudelleen',
+  board: 'Palikkalauta',
+  block: 'Palikka {n}',
+  progress: '{n}/{total} napautettu',
+  introForward: 'Katso palikoita ja napauta ne samassa järjestyksessä.',
+  introReverse: 'Katso palikoita ja napauta ne viimeisestä ensimmäiseen.',
+  introPractice: 'Harjoittelu: ei loppua, yksi uusinta kierrosta kohti, tuloksia ei tallenneta.',
+  watch: 'Katso',
+  recallForward: 'Napauta samassa järjestyksessä',
+  recallReverse: 'Napauta viimeisestä ensimmäiseen',
+  correct: 'Oikein',
+  missRetry: 'Kehystetty palikka oli vuorossa. Sama pituus uudelleen.',
+  missDrop: 'Kehystetty palikka oli vuorossa. Sarja lyhenee yhdellä.',
+  missEnd: 'Kehystetty palikka oli vuorossa.',
+  resultTitle: 'Peli päättyi',
+  newBest: 'Uusi ennätys',
+  maxSpan: 'Pisin sarja',
+  threshold: 'Kynnys',
+  missedTwice: 'Kaksi virhettä pituuksilla: {list}',
+  again: 'Pelaa uudelleen',
+  noHistory: 'Ei vielä pelejä. Pelaa yksi loppuun, niin se näkyy täällä.',
+  date: 'Päivä',
+  clear: 'Tyhjennä tulokset',
+  clearConfirm: 'Tyhjennetäänkö kaikki?',
+  help1: 'Palikat syttyvät yksi kerrallaan. Kun sarja päättyy, napauta palikat samassa järjestyksessä. Takaperin pelatessa aloita viimeisestä.',
+  help2: 'Aloitat kolmesta palikasta. Jokainen oikea kierros lisää yhden. Kaksi peräkkäistä virhettä samalla pituudella vähentää yhden.',
+  help3: 'Peli päättyy kolmanteen pudotukseen. Pisin sarja on suurin määrä palikoita, jonka muistit oikein. Kynnys on keskiarvo pituuksista, jotka ovat yhtä lyhyempiä kuin ne, joilla teit kaksi virhettä.',
+  help4: 'Harjoittelu jatkuu, kunnes lopetat sen. Voit katsoa jokaisen sarjan kerran uudelleen, eikä harjoittelu vaikuta tuloksiisi.',
+  help5: 'Näppäimistöllä siirryt palikasta toiseen nuolinäppäimillä ja napautat välilyönnillä tai Enterillä.',
+  disclaimer: 'Tämä on Corsin palikkatehtävään perustuva peli, ei kliininen testi. Tulokset pysyvät tässä selaimessa.',
+};
+
+const dictionaries: Record<Lang, Record<Key, string>> = { en, fi };
+
+let current: Lang = 'en';
+
+export const detectLang = (): Lang =>
+  (navigator.languages ?? [navigator.language])
+    .map((l) => l.slice(0, 2).toLowerCase())
+    .find((l): l is Lang => l === 'fi' || l === 'en') ?? 'en';
+
+export const getLang = () => current;
+
+export function t(key: Key, params: Record<string, string | number> = {}): string {
+  return dictionaries[current][key].replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? ''));
+}
+
+/** Switches language and fills every element marked data-i18n / data-i18n-label. */
+export function applyLang(lang: Lang) {
+  current = lang;
+  document.documentElement.lang = lang;
+  document.querySelector('meta[name="description"]')?.setAttribute('content', t('description'));
+  for (const el of document.querySelectorAll<HTMLElement>('[data-i18n]')) {
+    el.textContent = t(el.dataset.i18n as Key);
+  }
+  for (const el of document.querySelectorAll<HTMLElement>('[data-i18n-label]')) {
+    const label = t(el.dataset.i18nLabel as Key);
+    el.setAttribute('aria-label', label);
+    if (el.tagName === 'BUTTON') el.title = label;
+  }
+}
+
+export const formatNumber = (n: number) =>
+  new Intl.NumberFormat(current, { maximumFractionDigits: 1 }).format(n);
+
+export const formatPercent = (part: number, whole: number) =>
+  whole ? new Intl.NumberFormat(current, { style: 'percent' }).format(part / whole) : '–';
+
+export const formatDate = (at: number) =>
+  new Intl.DateTimeFormat(current === 'fi' ? 'fi-FI' : 'en-GB', {
+    day: 'numeric',
+    month: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(at);
