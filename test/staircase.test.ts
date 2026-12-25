@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { advance, isFinished, makeSequence, newStaircase, threshold } from '../src/staircase.ts';
+import { advance, isFinished, makeSequence, newStaircase, stayAt, threshold } from '../src/staircase.ts';
 
 const run = (results: string) => [...results].reduce((s, r) => advance(s, r === '+'), newStaircase());
 
@@ -45,4 +45,11 @@ test('sequences avoid repeats, and immediate repeats past the block count', () =
     assert.equal(long.length, 25);
     assert.ok(long.every((b, k) => b !== long[k - 1]));
   }
+});
+
+test('staying repeats the recalled length without changing the score', () => {
+  const up = run('+');
+  const s = stayAt(up, 3);
+  assert.deepEqual(s, { ...up, length: 3 });
+  assert.equal(advance(s, true).maxSpan, 3);
 });

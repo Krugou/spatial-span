@@ -40,6 +40,9 @@ export function advance(s: Staircase, ok: boolean): Staircase {
   return next;
 }
 
+/** The player chose to repeat a length after recalling it, instead of moving up. */
+export const stayAt = (s: Staircase, length: number): Staircase => ({ ...s, length });
+
 export const isFinished = (s: Staircase) => s.drops.length >= DROPS_PER_SESSION;
 
 /** Mean of the lengths just below each double miss; null before the first one. */

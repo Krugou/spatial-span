@@ -6,7 +6,7 @@ import {
   applyLang, detectLang, formatDate, formatNumber, formatPercent, getLang, t, type Key,
 } from './i18n.ts';
 import {
-  advance, DROPS_PER_SESSION, isFinished, makeSequence, newStaircase, threshold, type Staircase,
+  advance, DROPS_PER_SESSION, isFinished, makeSequence, newStaircase, stayAt, threshold, type Staircase,
 } from './staircase.ts';
 import { addSession, clearResults, load, save, type Direction, type Lang } from './store.ts';
 
@@ -23,7 +23,7 @@ sound.enabled = saved.sound;
 applyLang(saved.lang ?? detectLang());
 const board = new Board($('board'), document.querySelector('canvas')!);
 
-type Phase = 'idle' | 'watch' | 'recall' | 'feedback';
+type Phase = 'idle' | 'watch' | 'recall' | 'feedback' | 'choose';
 let phase: Phase = 'idle';
 let stairs: Staircase = newStaircase();
 let sequence: number[] = [];
@@ -50,16 +50,19 @@ function render() {
   }
   const text = t(status);
   if ($('status').textContent !== text) $('status').textContent = text;
-  $('status').dataset.tone = status.startsWith('miss') ? 'miss' : status === 'correct' ? 'good' : '';
+  $('status').dataset.tone = status.startsWith('miss') ? 'miss' : status === 'correct' || status === 'chooseNext' ? 'good' : '';
 
-  $('stat-length').textContent = String(stairs.length);
+  // While choosing, show the length just recalled rather than the one on offer.
+  $('stat-length').textContent = String(phase === 'choose' ? sequence.length : stairs.length);
   $('stat-best').textContent = String(saved.best[saved.direction] || '–');
   $('stat-accuracy').textContent = formatPercent(saved.correct, saved.rounds);
   $('stat-drops').textContent = saved.practice ? '–' : `${stairs.drops.length}/${DROPS_PER_SESSION}`;
 
   $('setup').hidden = !idle;
   $('running').hidden = idle;
-  $('replay').hidden = !saved.practice;
+  const choosing = phase === 'choose';
+  $('stay').hidden = $('longer').hidden = !choosing;
+  $('replay').hidden = !saved.practice || choosing;
   $<HTMLButtonElement>('replay').disabled = phase !== 'recall' || replayUsed;
   $('start').textContent = t(saved.practice ? 'startPractice' : 'start');
   $<HTMLInputElement>('practice').checked = saved.practice;
@@ -170,6 +173,11 @@ async function finishRound(ok: boolean, tapped = -1, expected = -1) {
     if (!(await wait(380, id))) return;
     sound.success();
     if (!(await wait(720, id))) return;
+    // The player decides what comes next: see the #stay and #longer buttons.
+    const boardHadFocus = $('board').contains(document.activeElement);
+    setPhase('choose', 'chooseNext');
+    if (boardHadFocus) $('longer').focus({ preventScroll: true });
+    return;
   } else {
     const dropped = stairs.drops.length > before.drops.length;
     setPhase('feedback', over ? 'missEnd' : dropped && stairs.length < before.length ? 'missDrop' : 'missRetry');
@@ -183,6 +191,14 @@ async function finishRound(ok: boolean, tapped = -1, expected = -1) {
   }
   if (over) finishSession();
   else await nextRound();
+}
+
+function choose(longer: boolean, viaKeyboard: boolean) {
+  if (phase !== 'choose') return;
+  // advance() already moved up a block; staying takes that back.
+  if (!longer) stairs = stayAt(stairs, sequence.length);
+  void nextRound();
+  if (viaKeyboard) board.focusFirst();
 }
 
 function finishSession() {
@@ -293,6 +309,8 @@ $('again').addEventListener('click', (e) => {
   start(e.detail === 0);
 });
 $('end').addEventListener('click', finishSession);
+$('stay').addEventListener('click', (e) => choose(false, e.detail === 0));
+$('longer').addEventListener('click', (e) => choose(true, e.detail === 0));
 $('replay').addEventListener('click', () => {
   if (phase !== 'recall' || replayUsed) return;
   replayUsed = true;

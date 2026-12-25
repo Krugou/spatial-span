@@ -4,7 +4,7 @@ A browser-based Corsi block-tapping game for visuospatial memory. Watch the bloc
 
 **Play:** https://krugou.github.io/spatial-span/
 
-- Starts at 3 blocks. A correct recall adds one; two misses in a row at the same length remove one. A session ends after the third step-down.
+- Starts at 3 blocks. After a correct recall you choose to stay at that length or go one longer; two misses in a row at the same length remove one. A session ends after the third step-down.
 - **Threshold** is the average, over the step-downs, of the length just below the one you missed twice.
 - **Practice** never ends, allows one replay per round, and does not affect your saved results.
 - English and Finnish. Results stay in your browser (`localStorage`).
