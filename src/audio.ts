@@ -8,7 +8,7 @@ export class Sound {
   private out?: AudioNode;
 
   /** Must be called from a user gesture so browsers allow playback. */
-  unlock() {
+  unlock(): AudioContext {
     if (!this.ctx) {
       this.ctx = new AudioContext();
       const filter = this.ctx.createBiquadFilter();
@@ -19,6 +19,12 @@ export class Sound {
       this.out = filter;
     }
     if (this.ctx.state !== 'running') void this.ctx.resume();
+    return this.ctx;
+  }
+
+  /** Silences everything, music included, while the page is in the background. */
+  pause(on: boolean) {
+    void (on ? this.ctx?.suspend() : this.ctx?.resume());
   }
 
   private note(freq: number, delay: number, length: number, gain: number, type: OscillatorType = 'sine') {

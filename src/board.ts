@@ -34,12 +34,38 @@ const LIT_SIDE: Rgb = [88, 131, 176];
 const WRONG_TOP: Rgb = [240, 106, 94];
 const WRONG_SIDE: Rgb = [146, 54, 50];
 
+// Color chain: every block has its own color and shape, so neither is needed alone.
+const PALETTE: Rgb[] = [
+  [255, 93, 93], [31, 195, 180], [255, 208, 46], [145, 96, 255], [53, 193, 107], [255, 95, 168],
+  [53, 177, 255], [255, 145, 48], [216, 77, 240], [164, 217, 47], [79, 116, 255], [243, 227, 195],
+];
+/** Key labels mirror the block grid: four across in landscape, three in portrait. */
+const KEYS_WIDE = 'QWERASDFZXCV';
+const KEYS_TALL = '123QWEASDZXC';
+const INK: Rgb = [18, 14, 30];
+const WHITE: Rgb = [255, 255, 255];
+export const blockColor = (index: number) => css(PALETTE[index % PALETTE.length]!);
+
+interface Bit {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  spin: number;
+  age: number;
+  life: number;
+  size: number;
+  color: string;
+}
+
 const mix = (a: Rgb, b: Rgb, k: number): Rgb => [
   a[0] + (b[0] - a[0]) * k,
   a[1] + (b[1] - a[1]) * k,
   a[2] + (b[2] - a[2]) * k,
 ];
-const css = (c: Rgb) => `rgb(${c.map(Math.round).join(' ')})`;
+function css(c: Rgb) {
+  return `rgb(${c.map(Math.round).join(' ')})`;
+}
 
 const FIXED: Slot[] = (
   [
@@ -72,6 +98,10 @@ export class Board {
   private frame = 0;
   private last = 0;
   private locked = true;
+  private colorful = false;
+  private bits: Bit[] = [];
+  private keysOn = false;
+  private keys: string[] = [];
   private calm = matchMedia('(prefers-reduced-motion: reduce)');
   private host: HTMLElement;
   private canvas: HTMLCanvasElement;
@@ -114,12 +144,64 @@ export class Board {
   }
 
   relabel() {
-    this.buttons.forEach((b, i) => b.setAttribute('aria-label', t('block', { n: i + 1 })));
+    this.buttons.forEach((b, i) => {
+      const key = this.keysOn && this.keys[i];
+      b.setAttribute('aria-label', key ? t('blockKey', { n: i + 1, key }) : t('block', { n: i + 1 }));
+      if (key) b.setAttribute('aria-keyshortcuts', key);
+      else b.removeAttribute('aria-keyshortcuts');
+    });
   }
 
   arrange(shift: boolean) {
     this.slots = shift ? randomSlots() : FIXED;
     this.place(this.calm.matches);
+  }
+
+  setKeys(on: boolean) {
+    this.keysOn = on;
+    this.relabel();
+    this.wake();
+  }
+
+  /** Taps the block labelled with this key. Returns whether there was one. */
+  pressKey(key: string) {
+    const index = this.keysOn ? this.keys.indexOf(key.toUpperCase()) : -1;
+    if (index < 0) return false;
+    if (!this.locked) this.buttons[index]!.focus();
+    this.tap(index);
+    return true;
+  }
+
+  setColorful(on: boolean) {
+    this.colorful = on;
+    this.bits = [];
+    this.wake();
+  }
+
+  /** Confetti from one block. */
+  burst(index: number, amount = 14) {
+    const b = this.blocks[index]!;
+    if (!this.colorful || this.calm.matches) return;
+    for (let i = 0; i < amount; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = this.size * (0.0014 + Math.random() * 0.0034);
+      this.bits.push({
+        x: b.x + Math.cos(angle) * this.size * 0.45,
+        y: b.y + Math.sin(angle) * this.size * 0.45,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - this.size * 0.0012,
+        spin: Math.random() * 6,
+        age: 0,
+        life: 500 + Math.random() * 500,
+        size: this.size * (0.05 + Math.random() * 0.07),
+        color: i % 3 ? blockColor(index) : '#fff',
+      });
+    }
+    this.wake();
+  }
+
+  celebrate() {
+    for (let i = 0; i < this.count; i++) this.burst(i, 9);
   }
 
   lock(on: boolean) {
@@ -203,7 +285,7 @@ export class Board {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const portrait = H > W;
-    const [cols, rows] = portrait ? [3, 4] : [4, 3];
+    const [cols, rows] = portrait ? ([3, 4] as const) : ([4, 3] as const);
     const rw = Math.min(W, H * 1.7);
     const rh = Math.min(H, W * 1.5);
     const cw = rw / cols;
@@ -213,10 +295,12 @@ export class Board {
     const slackX = Math.max(0, (cw - size - gap) / 2);
     const slackY = Math.max(0, (ch - size - gap) / 2);
     this.size = size;
+    this.keys = [];
 
     this.blocks.forEach((b, i) => {
       const slot = this.slots[i];
       const button = this.buttons[i]!;
+      if (!slot && button === document.activeElement) this.focusFirst();
       button.hidden = !slot;
       if (!slot) {
         if (snap) b.scale = 0;
@@ -225,6 +309,7 @@ export class Board {
       const [col, row, dx, dy] = portrait
         ? [slot.row, slot.col, slot.dy, slot.dx]
         : [slot.col, slot.row, slot.dx, slot.dy];
+      this.keys[i] = (portrait ? KEYS_TALL : KEYS_WIDE)[row * cols + col]!;
       b.tx = (W - rw) / 2 + (col + 0.5) * cw + dx * slackX;
       b.ty = (H - rh) / 2 + (row + 0.5) * ch + dy * slackY;
       if (snap || b.scale < 0.05) {
@@ -236,6 +321,7 @@ export class Board {
       button.style.width = button.style.height = `${hit}px`;
       button.style.transform = `translate(${b.tx - hit / 2}px, ${b.ty - hit / 2}px)`;
     });
+    this.relabel();
     if (snap) this.draw();
     this.wake();
   }
@@ -264,6 +350,14 @@ export class Board {
       b.press = ease(b.press, b.down || b.lit ? 1 : 0, b.down || b.lit ? 22 : 75, 0.004);
       b.markLevel = ease(b.markLevel, b.mark ? 1 : 0, b.mark ? 60 : 140, 0.004);
     });
+    for (const p of this.bits) {
+      p.age += dt;
+      p.vy += this.size * 0.0000065 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+    this.bits = this.bits.filter((p) => p.age < p.life);
+    if (this.bits.length) moving = true;
     this.draw();
     this.frame = moving ? requestAnimationFrame(this.tick) : 0;
   };
@@ -272,11 +366,22 @@ export class Board {
     const { ctx } = this;
     ctx.clearRect(0, 0, this.host.clientWidth, this.host.clientHeight);
     for (const b of this.blocks) if (b.scale > 0.01) this.drawBlock(b);
+    for (const p of this.bits) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (1 - p.age / p.life) * 2);
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.spin + p.age * 0.006);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.66);
+      ctx.restore();
+    }
   }
 
   private drawBlock(b: Block) {
     const { ctx } = this;
-    const s = this.size * b.scale;
+    const index = this.blocks.indexOf(b);
+    const own = PALETTE[index % PALETTE.length]!;
+    const s = this.size * b.scale * (this.colorful ? 1 + 0.1 * b.glow : 1);
     const depth = s * 0.11;
     const radius = s * 0.13;
     const x = b.x - s / 2;
@@ -285,7 +390,16 @@ export class Board {
 
     let top = mix(TOP, LIT_TOP, b.glow);
     let side = mix(SIDE, LIT_SIDE, b.glow);
-    if (b.mark === 'wrong') {
+    let halo = `rgb(140 195 255 / ${0.42 * b.glow})`;
+    if (this.colorful) {
+      top = mix(mix(own, INK, 0.1), mix(own, WHITE, 0.78), b.glow);
+      side = mix(mix(own, INK, 0.56), own, b.glow);
+      halo = `rgb(${own.join(' ')} / ${0.9 * b.glow})`;
+      if (b.mark === 'wrong') {
+        top = mix(top, INK, b.markLevel);
+        side = mix(side, [0, 0, 0], b.markLevel);
+      }
+    } else if (b.mark === 'wrong') {
       top = mix(top, WRONG_TOP, b.markLevel);
       side = mix(side, WRONG_SIDE, b.markLevel);
     }
@@ -302,7 +416,7 @@ export class Board {
     // Side wall
     ctx.save();
     if (b.glow > 0.02) {
-      ctx.shadowColor = `rgb(140 195 255 / ${0.42 * b.glow})`;
+      ctx.shadowColor = halo;
       ctx.shadowBlur = s * 0.38 * (devicePixelRatio || 1);
     }
     ctx.fillStyle = css(side);
@@ -319,6 +433,28 @@ export class Board {
     shape(x + 0.5, y + 0.5, s - 1, s - 1, radius);
     ctx.stroke();
 
+    if (this.colorful && b.mark !== 'wrong') {
+      ctx.fillStyle = css(mix(mix(own, INK, 0.52), mix(own, INK, 0.12), b.glow));
+      // Keyboard labels sit top left, so the shape moves out of their way.
+      const off = this.keysOn ? s * 0.16 : 0;
+      this.drawShape(index, b.x + off, y + s / 2 + off, this.keysOn ? s * 0.2 : s * 0.23);
+    }
+
+    const key = this.keysOn && this.keys[index];
+    if (key) {
+      const k = s * 0.36;
+      const kx = x + s * 0.07;
+      const ky = y + s * 0.07;
+      ctx.fillStyle = 'rgb(14 15 22 / 0.88)';
+      shape(kx, ky, k, k, k * 0.22);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = `700 ${k * 0.72}px 'Archivo Variable', system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(key, kx + k / 2, ky + k * 0.76);
+    }
+
     if (b.markLevel > 0.02 && b.mark === 'expected') {
       const o = s * 0.09;
       ctx.strokeStyle = `rgb(238 242 248 / ${b.markLevel})`;
@@ -328,7 +464,7 @@ export class Board {
     }
     if (b.markLevel > 0.02 && b.mark === 'wrong') {
       const c = s * 0.14;
-      ctx.strokeStyle = `rgb(56 14 14 / ${b.markLevel})`;
+      ctx.strokeStyle = this.colorful ? `rgb(255 255 255 / ${b.markLevel})` : `rgb(56 14 14 / ${b.markLevel})`;
       ctx.lineWidth = Math.max(2.5, s * 0.05);
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -338,5 +474,46 @@ export class Board {
       ctx.lineTo(b.x - c, y + s / 2 + c);
       ctx.stroke();
     }
+  }
+
+  /** Twelve distinct shapes, one per block. */
+  private drawShape(index: number, x: number, y: number, r: number) {
+    const { ctx } = this;
+    /** Regular polygon, or a star when inner is below 1. */
+    const poly = (points: number, inner = 1, turn = 0) => {
+      const steps = inner < 1 ? points * 2 : points;
+      for (let i = 0; i < steps; i++) {
+        const a = (i / steps) * Math.PI * 2 - Math.PI / 2 + turn;
+        const d = inner < 1 && i % 2 ? r * inner : r;
+        ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+      }
+      ctx.closePath();
+    };
+    ctx.beginPath();
+    switch (index % 12) {
+      case 0: ctx.arc(x, y, r * 0.9, 0, 7); break;
+      case 1: poly(3); break;
+      case 2: poly(5, 0.45); break;
+      case 3: poly(4); break;
+      case 4: ctx.rect(x - r * 0.8, y - r * 0.8, r * 1.6, r * 1.6); break;
+      case 5:
+        ctx.moveTo(x, y + r);
+        ctx.bezierCurveTo(x - r * 2, y - r * 0.3, x - r * 0.7, y - r * 1.5, x, y - r * 0.4);
+        ctx.bezierCurveTo(x + r * 0.7, y - r * 1.5, x + r * 2, y - r * 0.3, x, y + r);
+        break;
+      case 6:
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.arc(x, y, r * 0.5, 0, Math.PI * 2, true);
+        break;
+      case 7:
+        ctx.rect(x - r, y - r * 0.32, r * 2, r * 0.64);
+        ctx.rect(x - r * 0.32, y - r, r * 0.64, r * 2);
+        break;
+      case 8: poly(6); break;
+      case 9: ctx.arc(x, y + r * 0.45, r, Math.PI, 0); break;
+      case 10: poly(4, 0.35); break;
+      case 11: poly(3, 1, Math.PI); break;
+    }
+    ctx.fill();
   }
 }

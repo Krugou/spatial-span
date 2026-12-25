@@ -21,6 +21,9 @@
           <button type="button" class="icon" id="sound" data-i18n-label="sound">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" /><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" /><path class="off" d="m16 9.5 5 5m0-5-5 5" /></svg>
           </button>
+          <button type="button" class="icon" id="music" data-i18n-label="music">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V6l10-2v11.5" /><circle cx="6.5" cy="17.5" r="2.5" /><circle cx="16.5" cy="15.5" r="2.5" /><path class="off" d="m4 4 16 16" /></svg>
+          </button>
           <button type="button" class="icon" id="open-history" data-i18n-label="history">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.4L4.5 8.8M4.5 4.5v4.3h4.3M12 8v4.3l2.8 1.7" /></svg>
           </button>
@@ -32,9 +35,9 @@
 
       <dl class="stats">
         <div><dt data-i18n="length"></dt><dd id="stat-length"></dd></div>
-        <div><dt data-i18n="best"></dt><dd id="stat-best"></dd></div>
-        <div><dt data-i18n="accuracy"></dt><dd id="stat-accuracy"></dd></div>
-        <div><dt data-i18n="drops"></dt><dd id="stat-drops"></dd></div>
+        <div><dt id="label-best"></dt><dd id="stat-best"></dd></div>
+        <div><dt id="label-accuracy"></dt><dd id="stat-accuracy"></dd></div>
+        <div><dt id="label-drops"></dt><dd id="stat-drops"></dd></div>
       </dl>
 
       <main id="board" role="group" data-i18n-label="board"><canvas aria-hidden="true"></canvas></main>
@@ -43,12 +46,17 @@
         <p id="status" role="status"></p>
         <div id="pips" role="img"></div>
         <div id="setup">
-          <div class="segmented" role="group" data-i18n-label="direction">
+          <div class="segmented" role="group" data-i18n-label="mode">
+            <button type="button" data-mode="classic" data-i18n="classic"></button>
+            <button type="button" data-mode="color" data-i18n="color"></button>
+          </div>
+          <div class="segmented classic-only" role="group" data-i18n-label="direction">
             <button type="button" data-direction="forward" data-i18n="forward"></button>
             <button type="button" data-direction="reverse" data-i18n="reverse"></button>
           </div>
-          <label class="switch"><input type="checkbox" role="switch" id="practice" /><span data-i18n="practice"></span></label>
-          <label class="switch"><input type="checkbox" role="switch" id="shift" /><span data-i18n="shift"></span></label>
+          <label class="switch classic-only"><input type="checkbox" role="switch" id="practice" /><span data-i18n="practice"></span></label>
+          <label class="switch classic-only"><input type="checkbox" role="switch" id="shift" /><span data-i18n="shift"></span></label>
+          <label class="switch keys-switch"><input type="checkbox" role="switch" data-keys /><span data-i18n="keys"></span></label>
           <button type="button" class="primary" id="start"></button>
         </div>
         <div id="running" hidden>
@@ -61,12 +69,12 @@
     </div>
 
     <dialog id="result" aria-labelledby="result-title">
-      <h2 id="result-title" data-i18n="resultTitle"></h2>
-      <p id="result-best" class="badge" data-i18n="newBest"></p>
+      <h2 id="result-title"></h2>
+      <p id="result-best" class="badge"></p>
       <dl class="figures">
-        <div><dt data-i18n="maxSpan"></dt><dd id="result-span"></dd></div>
-        <div><dt data-i18n="threshold"></dt><dd id="result-threshold"></dd></div>
-        <div><dt data-i18n="accuracy"></dt><dd id="result-accuracy"></dd></div>
+        <div><dt id="label-result-1"></dt><dd id="result-1"></dd></div>
+        <div><dt id="label-result-2"></dt><dd id="result-2"></dd></div>
+        <div><dt id="label-result-3"></dt><dd id="result-3"></dd></div>
       </dl>
       <p id="result-drops"></p>
       <div class="actions">
@@ -82,6 +90,12 @@
         <div><dt><span data-i18n="best"></span><br /><span data-i18n="reverse"></span></dt><dd id="best-reverse"></dd></div>
         <div><dt><br /><span data-i18n="accuracy"></span></dt><dd id="total-accuracy"></dd></div>
       </dl>
+      <h3 data-i18n="color"></h3>
+      <dl class="figures">
+        <div><dt data-i18n="bestScore"></dt><dd id="best-score"></dd></div>
+        <div><dt data-i18n="longestChain"></dt><dd id="best-chain"></dd></div>
+      </dl>
+      <h3 data-i18n="classic"></h3>
       <p id="no-history" data-i18n="noHistory"></p>
       <div class="scroll" id="history-table" tabindex="0" role="region" data-i18n-label="history">
         <table>
@@ -109,6 +123,9 @@
       <p data-i18n="help2"></p>
       <p data-i18n="help3"></p>
       <p data-i18n="help4"></p>
+      <p data-i18n="helpColor"></p>
+      <p data-i18n="helpKeys"></p>
+      <label class="switch"><input type="checkbox" role="switch" data-keys /><span data-i18n="keys"></span></label>
       <p data-i18n="help5"></p>
       <p class="muted" data-i18n="disclaimer"></p>
       <div class="actions"><button type="button" class="primary" data-close data-i18n="close"></button></div>

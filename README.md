@@ -7,6 +7,9 @@ A browser-based Corsi block-tapping game for visuospatial memory. Watch the bloc
 - Starts at 3 blocks. After a correct recall you choose to stay at that length or go one longer; two misses in a row at the same length remove one. A session ends after the third step-down.
 - **Threshold** is the average, over the step-downs, of the length just below the one you missed twice.
 - **Practice** never ends, allows one replay per round, and does not affect your saved results.
+- **Color chain** is a second, more colorful mode: one sequence that grows by a block each round and speeds up, three lives, and a score with a streak multiplier.
+- **Keyboard mode** puts a letter on every block so you can play without a mouse. Arrow keys with Space or Enter always work.
+- Generated background music for each mode, with separate music and sound switches.
 - English and Finnish. Results stay in your browser (`localStorage`).
 
 This is a game, not a clinical test.

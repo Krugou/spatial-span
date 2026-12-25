@@ -1,31 +1,37 @@
 import '@fontsource-variable/archivo';
 import './style.css';
 import { Sound } from './audio.ts';
-import { Board } from './board.ts';
+import { blockColor, Board } from './board.ts';
+import { advanceChain, chainTiming, extend, LIVES, newChain, START_CHAIN, type Chain } from './chain.ts';
 import {
   applyLang, detectLang, formatDate, formatNumber, formatPercent, getLang, t, type Key,
 } from './i18n.ts';
+import { Music } from './music.ts';
 import {
   advance, DROPS_PER_SESSION, isFinished, makeSequence, newStaircase, stayAt, threshold, type Staircase,
 } from './staircase.ts';
-import { addSession, clearResults, load, save, type Direction, type Lang } from './store.ts';
+import { addSession, clearResults, load, save, type Direction, type Lang, type Mode } from './store.ts';
 
 const LIT_MS = 560;
 const GAP_MS = 340;
 const READY_MS = 800;
 const TAP_LIT_MS = 170;
+/** Color chain moves to the next background each time the chain grows. */
+const BACKDROPS = ['#2b1b52', '#123f5c', '#5a1846', '#0f4a3c', '#5e2a1a'];
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const saved = load();
 const sound = new Sound();
 sound.enabled = saved.sound;
+const music = new Music(saved.music, saved.mode);
 applyLang(saved.lang ?? detectLang());
 const board = new Board($('board'), document.querySelector('canvas')!);
 
 type Phase = 'idle' | 'watch' | 'recall' | 'feedback' | 'choose';
 let phase: Phase = 'idle';
 let stairs: Staircase = newStaircase();
+let chain: Chain = newChain();
 let sequence: number[] = [];
 let taps = 0;
 let replayUsed = false;
@@ -35,6 +41,10 @@ let clearArmed = false;
 /** Bumped to cancel whatever timed step is in progress. */
 let run = 0;
 let interrupted = false;
+
+const colorMode = () => saved.mode === 'color';
+const practising = () => !colorMode() && saved.practice;
+const reversed = () => !colorMode() && saved.direction === 'reverse';
 
 async function wait(ms: number, id: number) {
   await new Promise((r) => setTimeout(r, ms));
@@ -46,27 +56,47 @@ async function wait(ms: number, id: number) {
 function render() {
   const idle = phase === 'idle';
   if (idle) {
-    status = saved.practice ? 'introPractice' : saved.direction === 'reverse' ? 'introReverse' : 'introForward';
+    status = colorMode()
+      ? 'introColor'
+      : saved.practice ? 'introPractice' : reversed() ? 'introReverse' : 'introForward';
   }
   const text = t(status);
   if ($('status').textContent !== text) $('status').textContent = text;
   $('status').dataset.tone = status.startsWith('miss') ? 'miss' : status === 'correct' || status === 'chooseNext' ? 'good' : '';
 
-  // While choosing, show the length just recalled rather than the one on offer.
-  $('stat-length').textContent = String(phase === 'choose' ? sequence.length : stairs.length);
-  $('stat-best').textContent = String(saved.best[saved.direction] || '–');
-  $('stat-accuracy').textContent = formatPercent(saved.correct, saved.rounds);
-  $('stat-drops').textContent = saved.practice ? '–' : `${stairs.drops.length}/${DROPS_PER_SESSION}`;
+  $('label-best').textContent = t(colorMode() ? 'bestScore' : 'best');
+  $('label-accuracy').textContent = t(colorMode() ? 'score' : 'accuracy');
+  $('label-drops').textContent = t(colorMode() ? 'lives' : 'drops');
+  if (colorMode()) {
+    $('stat-length').textContent = String(idle ? START_CHAIN : sequence.length);
+    $('stat-best').textContent = saved.bestScore ? formatNumber(saved.bestScore) : '–';
+    $('stat-accuracy').textContent = formatNumber(chain.score);
+    renderLives();
+  } else {
+    // While choosing, show the length just recalled rather than the one on offer.
+    $('stat-length').textContent = String(phase === 'choose' ? sequence.length : stairs.length);
+    $('stat-best').textContent = String(saved.best[saved.direction] || '–');
+    $('stat-accuracy').textContent = formatPercent(saved.correct, saved.rounds);
+    $('stat-drops').textContent = saved.practice ? '–' : `${stairs.drops.length}/${DROPS_PER_SESSION}`;
+  }
+  renderTheme();
+  music.duck(phase === 'watch');
 
   $('setup').hidden = !idle;
   $('running').hidden = idle;
   const choosing = phase === 'choose';
   $('stay').hidden = $('longer').hidden = !choosing;
-  $('replay').hidden = !saved.practice || choosing;
+  $('replay').hidden = !practising() || choosing;
   $<HTMLButtonElement>('replay').disabled = phase !== 'recall' || replayUsed;
-  $('start').textContent = t(saved.practice ? 'startPractice' : 'start');
+  $('start').textContent = t(practising() ? 'startPractice' : 'start');
   $<HTMLInputElement>('practice').checked = saved.practice;
   $<HTMLInputElement>('shift').checked = saved.shift;
+  for (const el of document.querySelectorAll<HTMLElement>('.classic-only')) el.hidden = colorMode();
+  for (const el of document.querySelectorAll<HTMLInputElement>('[data-keys]')) el.checked = saved.keys;
+  for (const b of document.querySelectorAll<HTMLElement>('button[data-mode]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.mode === saved.mode));
+  }
+  $('music').setAttribute('aria-pressed', String(saved.music));
   $('sound').setAttribute('aria-pressed', String(saved.sound));
   for (const b of document.querySelectorAll<HTMLElement>('[data-direction]')) {
     b.setAttribute('aria-pressed', String(b.dataset.direction === saved.direction));
@@ -78,15 +108,38 @@ function render() {
   board.lock(phase !== 'recall');
 }
 
+function renderTheme() {
+  const root = document.documentElement;
+  root.dataset.theme = saved.mode;
+  const step = phase === 'idle' ? 0 : Math.max(0, sequence.length - START_CHAIN);
+  const backdrop = BACKDROPS[step % BACKDROPS.length]!;
+  if (colorMode()) root.style.setProperty('--bg', backdrop);
+  else root.style.removeProperty('--bg');
+  document.querySelector('meta[name="theme-color"]')!.setAttribute('content', colorMode() ? backdrop : '#1b1e26');
+}
+
+function renderLives() {
+  const text = document.createElement('span');
+  text.className = 'sr-only';
+  text.textContent = t('livesLeft', { n: chain.lives, total: LIVES });
+  const hearts = Array.from({ length: LIVES }, (_, i) => {
+    const heart = document.createElement('i');
+    heart.className = i < chain.lives ? 'heart' : 'heart lost';
+    return heart;
+  });
+  $('stat-drops').replaceChildren(text, ...hearts);
+}
+
 function renderPips() {
   const pips = $('pips');
   const total = phase === 'idle' ? 0 : sequence.length;
   while (pips.childElementCount > total) pips.lastElementChild!.remove();
   while (pips.childElementCount < total) pips.append(document.createElement('i'));
   // Reverse recall fills from the right, mirroring the order being recalled.
-  [...pips.children].forEach((pip, i) => {
-    const at = saved.direction === 'reverse' ? total - 1 - i : i;
+  ([...pips.children] as HTMLElement[]).forEach((pip, i) => {
+    const at = reversed() ? total - 1 - i : i;
     pip.classList.toggle('done', at < taps);
+    pip.style.background = colorMode() && at < taps ? blockColor(sequence[at]!) : '';
   });
   pips.setAttribute('aria-label', total ? t('progress', { n: taps, total }) : '');
 }
@@ -102,9 +155,19 @@ function setPhase(next: Phase, message?: Key) {
 function start(viaKeyboard = false) {
   sound.unlock();
   stairs = newStaircase();
+  chain = newChain();
   beatBest = false;
-  void nextRound();
-  if (viaKeyboard) board.focusFirst();
+  if (colorMode()) {
+    // The layout stays put for the whole run, because the chain carries over.
+    board.arrange(true);
+    sequence = [];
+    while (sequence.length < START_CHAIN) sequence = extend(sequence, board.count);
+    board.clear();
+    void playback(++run);
+  } else {
+    void nextRound();
+  }
+  if (viaKeyboard || saved.keys) board.focusFirst();
 }
 
 async function nextRound() {
@@ -116,29 +179,30 @@ async function nextRound() {
   await playback(id);
 }
 
-async function playback(id: number) {
+async function playback(id: number, message: Key = 'watch') {
   taps = 0;
   board.clear();
-  setPhase('watch', 'watch');
+  setPhase('watch', message);
   if (document.hidden || document.querySelector('dialog[open]')) {
     interrupted = true;
     return;
   }
   if (!(await wait(READY_MS, id))) return;
+  const { lit, gap } = colorMode() ? chainTiming(sequence.length) : { lit: LIT_MS, gap: GAP_MS };
   for (const block of sequence) {
     board.light(block, true);
     sound.block(block);
-    if (!(await wait(LIT_MS, id))) return;
+    if (!(await wait(lit, id))) return;
     board.light(block, false);
-    if (!(await wait(GAP_MS, id))) return;
+    if (!(await wait(gap, id))) return;
   }
-  setPhase('recall', saved.direction === 'reverse' ? 'recallReverse' : 'recallForward');
+  setPhase('recall', reversed() ? 'recallReverse' : 'recallForward');
 }
 
 board.onTap = (index) => {
   if (phase !== 'recall') return;
   sound.unlock();
-  const at = saved.direction === 'reverse' ? sequence.length - 1 - taps : taps;
+  const at = reversed() ? sequence.length - 1 - taps : taps;
   const expected = sequence[at]!;
   if (index !== expected) {
     void finishRound(false, index, expected);
@@ -147,12 +211,51 @@ board.onTap = (index) => {
   taps++;
   sound.block(index);
   board.light(index, true);
+  board.burst(index);
   setTimeout(() => board.light(index, false), TAP_LIT_MS);
   if (taps === sequence.length) void finishRound(true);
   else renderPips();
 };
 
+async function showMiss(message: Key, tapped: number, expected: number, id: number) {
+  setPhase('feedback', message);
+  sound.miss();
+  board.mark(tapped, 'wrong');
+  board.mark(expected, 'expected');
+  board.light(expected, true);
+  if (!(await wait(1900, id))) return false;
+  board.clear();
+  return wait(250, id);
+}
+
+async function finishColorRound(ok: boolean, tapped: number, expected: number) {
+  const id = ++run;
+  chain = advanceChain(chain, sequence.length, ok);
+  if (chain.score > saved.bestScore) {
+    saved.bestScore = chain.score;
+    beatBest = true;
+  }
+  saved.bestChain = Math.max(saved.bestChain, chain.longest);
+  save(saved);
+
+  if (!ok) {
+    const over = chain.lives <= 0;
+    if (!(await showMiss(over ? 'missEnd' : 'missLife', tapped, expected, id))) return;
+    if (over) finishSession();
+    else await playback(id);
+    return;
+  }
+  setPhase('feedback', 'correct');
+  if (!(await wait(300, id))) return;
+  sound.success();
+  board.celebrate();
+  if (!(await wait(800, id))) return;
+  sequence = extend(sequence, board.count);
+  await playback(id, 'grow');
+}
+
 async function finishRound(ok: boolean, tapped = -1, expected = -1) {
+  if (colorMode()) return finishColorRound(ok, tapped, expected);
   const id = ++run;
   const before = stairs;
   stairs = advance(before, ok);
@@ -176,18 +279,12 @@ async function finishRound(ok: boolean, tapped = -1, expected = -1) {
     // The player decides what comes next: see the #stay and #longer buttons.
     const boardHadFocus = $('board').contains(document.activeElement);
     setPhase('choose', 'chooseNext');
-    if (boardHadFocus) $('longer').focus({ preventScroll: true });
+    if (boardHadFocus || saved.keys) $('longer').focus({ preventScroll: true });
     return;
   } else {
     const dropped = stairs.drops.length > before.drops.length;
-    setPhase('feedback', over ? 'missEnd' : dropped && stairs.length < before.length ? 'missDrop' : 'missRetry');
-    sound.miss();
-    board.mark(tapped, 'wrong');
-    board.mark(expected, 'expected');
-    board.light(expected, true);
-    if (!(await wait(1900, id))) return;
-    board.clear();
-    if (!(await wait(250, id))) return;
+    const message = over ? 'missEnd' : dropped && stairs.length < before.length ? 'missDrop' : 'missRetry';
+    if (!(await showMiss(message, tapped, expected, id))) return;
   }
   if (over) finishSession();
   else await nextRound();
@@ -198,7 +295,7 @@ function choose(longer: boolean, viaKeyboard: boolean) {
   // advance() already moved up a block; staying takes that back.
   if (!longer) stairs = stayAt(stairs, sequence.length);
   void nextRound();
-  if (viaKeyboard) board.focusFirst();
+  if (viaKeyboard || saved.keys) board.focusFirst();
 }
 
 function finishSession() {
@@ -206,8 +303,8 @@ function finishSession() {
   interrupted = false;
   board.clear();
   const s = stairs;
-  const record = !saved.practice && s.rounds > 0;
-  if (record) {
+  const record = colorMode() ? chain.rounds > 0 : !saved.practice && s.rounds > 0;
+  if (record && !colorMode()) {
     addSession(saved, {
       at: Date.now(),
       direction: saved.direction,
@@ -219,11 +316,12 @@ function finishSession() {
     save(saved);
   }
   taps = 0;
-  const finished = s;
+  shown = s;
+  shownChain = chain;
   stairs = newStaircase();
+  chain = newChain();
   setPhase('idle');
   if (record) {
-    shown = finished;
     renderResult();
     $<HTMLDialogElement>('result').showModal();
   } else {
@@ -232,14 +330,30 @@ function finishSession() {
 }
 
 let shown: Staircase = stairs;
+let shownChain: Chain = chain;
 
 function renderResult() {
+  const color = colorMode();
   const limit = threshold(shown);
+  $('result-title').textContent = t(color ? 'gameOver' : 'resultTitle');
+  $('result-best').textContent = t(color ? 'newBestScore' : 'newBest');
   $('result-best').hidden = !beatBest;
-  $('result-span').textContent = String(shown.maxSpan || '–');
-  $('result-threshold').textContent = limit === null ? '–' : formatNumber(limit);
-  $('result-accuracy').textContent = formatPercent(shown.correct, shown.rounds);
-  $('result-drops').hidden = !shown.drops.length;
+  const figures: [Key, string][] = color
+    ? [
+        ['score', formatNumber(shownChain.score)],
+        ['longestChain', String(shownChain.longest || '–')],
+        ['bestScore', formatNumber(saved.bestScore)],
+      ]
+    : [
+        ['maxSpan', String(shown.maxSpan || '–')],
+        ['threshold', limit === null ? '–' : formatNumber(limit)],
+        ['accuracy', formatPercent(shown.correct, shown.rounds)],
+      ];
+  figures.forEach(([label, value], i) => {
+    $(`label-result-${i + 1}`).textContent = t(label);
+    $(`result-${i + 1}`).textContent = value;
+  });
+  $('result-drops').hidden = color || !shown.drops.length;
   $('result-drops').textContent = t('missedTwice', { list: shown.drops.join(', ') });
 }
 
@@ -247,10 +361,12 @@ function renderHistory() {
   $('best-forward').textContent = String(saved.best.forward || '–');
   $('best-reverse').textContent = String(saved.best.reverse || '–');
   $('total-accuracy').textContent = formatPercent(saved.correct, saved.rounds);
+  $('best-score').textContent = saved.bestScore ? formatNumber(saved.bestScore) : '–';
+  $('best-chain').textContent = String(saved.bestChain || '–');
   const empty = !saved.history.length;
   $('no-history').hidden = !empty;
   $('history-table').hidden = empty;
-  $('clear').hidden = empty && !saved.rounds;
+  $('clear').hidden = empty && !saved.rounds && !saved.bestScore;
   $('clear').textContent = t(clearArmed ? 'clearConfirm' : 'clear');
   $('history-rows').replaceChildren(
     ...saved.history.map((s) => {
@@ -285,7 +401,11 @@ function resume() {
   void playback(++run);
 }
 
-document.addEventListener('visibilitychange', () => (document.hidden ? interrupt() : resume()));
+document.addEventListener('visibilitychange', () => {
+  sound.pause(document.hidden);
+  if (document.hidden) interrupt();
+  else resume();
+});
 
 // The result dialog can open by timer; dialogs opened by the player pause playback.
 function openDialog(id: string) {
@@ -326,6 +446,43 @@ $('sound').addEventListener('click', () => {
     if (phase === 'idle') sound.block(5);
   }
 });
+$('music').addEventListener('click', () => {
+  saved.music = !saved.music;
+  save(saved);
+  music.setEnabled(saved.music);
+  render();
+});
+// Browsers only allow audio after an interaction, so music begins with the first one.
+for (const type of ['click', 'keydown']) {
+  document.addEventListener(type, () => music.attach(sound.unlock()), { capture: true });
+}
+
+for (const input of document.querySelectorAll<HTMLInputElement>('[data-keys]')) {
+  input.addEventListener('change', () => {
+    saved.keys = input.checked;
+    save(saved);
+    board.setKeys(saved.keys);
+    render();
+  });
+}
+document.addEventListener('keydown', (e) => {
+  if (!saved.keys || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (document.querySelector('dialog[open]')) return;
+  if (e.key === 'Escape' && phase !== 'idle') finishSession();
+  else if (board.pressKey(e.key)) e.preventDefault();
+});
+
+function setMode(mode: Mode) {
+  saved.mode = mode;
+  save(saved);
+  music.setMode(mode);
+  board.setColorful(colorMode());
+  render();
+}
+for (const b of document.querySelectorAll<HTMLElement>('button[data-mode]')) {
+  b.addEventListener('click', () => setMode(b.dataset.mode as Mode));
+}
+
 $('open-help').addEventListener('click', () => openDialog('help'));
 $('open-history').addEventListener('click', () => {
   clearArmed = false;
@@ -371,4 +528,7 @@ $<HTMLInputElement>('shift').addEventListener('change', (e) => {
 });
 
 board.arrange(saved.shift);
+board.setColorful(colorMode());
+board.setKeys(saved.keys);
+void document.fonts.ready.then(() => board.setKeys(saved.keys));
 render();

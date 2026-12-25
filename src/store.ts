@@ -1,4 +1,5 @@
 export type Direction = 'forward' | 'reverse';
+export type Mode = 'classic' | 'color';
 export type Lang = 'en' | 'fi';
 
 export interface Session {
@@ -13,10 +14,15 @@ export interface Session {
 export interface Saved {
   lang: Lang | null;
   sound: boolean;
+  music: boolean;
+  mode: Mode;
+  keys: boolean;
   direction: Direction;
   practice: boolean;
   shift: boolean;
   best: Record<Direction, number>;
+  bestScore: number;
+  bestChain: number;
   correct: number;
   rounds: number;
   history: Session[];
@@ -28,10 +34,15 @@ const HISTORY_LIMIT = 50;
 const defaults = (): Saved => ({
   lang: null,
   sound: true,
+  music: true,
+  mode: 'classic',
+  keys: false,
   direction: 'forward',
   practice: false,
   shift: true,
   best: { forward: 0, reverse: 0 },
+  bestScore: 0,
+  bestChain: 0,
   correct: 0,
   rounds: 0,
   history: [],
@@ -47,10 +58,15 @@ export function load(): Saved {
     return {
       lang: raw.lang === 'en' || raw.lang === 'fi' ? raw.lang : null,
       sound: raw.sound !== false,
+      music: raw.music !== false,
+      mode: raw.mode === 'color' ? 'color' : 'classic',
+      keys: raw.keys === true,
       direction: raw.direction === 'reverse' ? 'reverse' : 'forward',
       practice: raw.practice === true,
       shift: raw.shift !== false,
       best: { forward: count(raw.best?.forward), reverse: count(raw.best?.reverse) },
+      bestScore: count(raw.bestScore),
+      bestChain: count(raw.bestChain),
       correct: count(raw.correct),
       rounds: count(raw.rounds),
       history: (Array.isArray(raw.history) ? raw.history : [])
@@ -84,5 +100,5 @@ export function addSession(s: Saved, session: Session) {
 
 export function clearResults(s: Saved) {
   const d = defaults();
-  Object.assign(s, { best: d.best, correct: 0, rounds: 0, history: [] });
+  Object.assign(s, { best: d.best, bestScore: 0, bestChain: 0, correct: 0, rounds: 0, history: [] });
 }
