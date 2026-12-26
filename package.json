@@ -1,7 +1,7 @@
 {
   "name": "spatial-span",
   "private": true,
-  "version": "1.0.0",
+  "version": "0.0.0-development",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,6 +13,7 @@
     "@fontsource-variable/archivo": "^5.3.1"
   },
   "devDependencies": {
+    "semantic-release": "^26.0.3",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   }

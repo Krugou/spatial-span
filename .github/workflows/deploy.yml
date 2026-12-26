@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # semantic-release pushes a tag and creates the GitHub release
   pages: write
   id-token: write
 
@@ -19,12 +19,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # semantic-release needs the full history and tags
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26 # semantic-release needs 26.13 or newer
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: npm run build
+      - run: npx semantic-release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      # Built again so the page carries the version that was just released.
       - run: npm run build
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
