@@ -1,7 +1,9 @@
+import { DEFAULT_VOLUME } from './audio.ts';
 import type { Daily, DailyStats } from './daily.ts';
 
 export type Direction = 'forward' | 'reverse';
 export type Mode = 'classic' | 'color' | 'daily';
+export type Speed = 'slow' | 'normal' | 'fast';
 export type Lang = 'en' | 'fi';
 
 export interface Session {
@@ -17,6 +19,10 @@ export interface Saved {
   lang: Lang | null;
   sound: boolean;
   music: boolean;
+  /** 0 to 1. */
+  soundVolume: number;
+  musicVolume: number;
+  speed: Speed;
   mode: Mode;
   keys: boolean;
   direction: Direction;
@@ -40,6 +46,9 @@ const defaults = (): Saved => ({
   lang: null,
   sound: true,
   music: true,
+  soundVolume: DEFAULT_VOLUME,
+  musicVolume: DEFAULT_VOLUME,
+  speed: 'normal',
   mode: 'classic',
   keys: false,
   direction: 'forward',
@@ -56,6 +65,7 @@ const defaults = (): Saved => ({
 });
 
 const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+const volume = (v: unknown) => (typeof v === 'number' && v >= 0 && v <= 1 ? v : DEFAULT_VOLUME);
 const day = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) ? v : '');
 
 export function load(): Saved {
@@ -67,6 +77,9 @@ export function load(): Saved {
       lang: raw.lang === 'en' || raw.lang === 'fi' ? raw.lang : null,
       sound: raw.sound !== false,
       music: raw.music !== false,
+      soundVolume: volume(raw.soundVolume),
+      musicVolume: volume(raw.musicVolume),
+      speed: raw.speed === 'slow' || raw.speed === 'fast' ? raw.speed : 'normal',
       mode: raw.mode === 'color' || raw.mode === 'daily' ? raw.mode : 'classic',
       keys: raw.keys === true,
       direction: raw.direction === 'reverse' ? 'reverse' : 'forward',

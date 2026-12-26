@@ -2,8 +2,14 @@
 const STEPS = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26];
 const BASE = 220;
 
+export const DEFAULT_VOLUME = 0.7;
+/** Slider position (0 to 1) to gain, squared to match how loudness is heard. The default gives 1. */
+export const volumeGain = (volume: number) => (volume / DEFAULT_VOLUME) ** 2;
+
 export class Sound {
   enabled = true;
+  private volume = DEFAULT_VOLUME;
+  private master?: GainNode;
   private ctx?: AudioContext;
   private out?: AudioNode;
 
@@ -15,11 +21,18 @@ export class Sound {
       filter.type = 'lowpass';
       filter.frequency.value = 2400;
       const limiter = this.ctx.createDynamicsCompressor();
-      filter.connect(limiter).connect(this.ctx.destination);
+      this.master = this.ctx.createGain();
+      this.master.gain.value = volumeGain(this.volume);
+      filter.connect(limiter).connect(this.master).connect(this.ctx.destination);
       this.out = filter;
     }
     if (this.ctx.state !== 'running') void this.ctx.resume();
     return this.ctx;
+  }
+
+  setVolume(volume: number) {
+    this.volume = volume;
+    if (this.ctx) this.master?.gain.setTargetAtTime(volumeGain(volume), this.ctx.currentTime, 0.02);
   }
 
   /** Silences everything, music included, while the page is in the background. */

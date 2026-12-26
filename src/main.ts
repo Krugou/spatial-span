@@ -1,6 +1,6 @@
 import '@fontsource-variable/archivo';
 import './style.css';
-import { Sound } from './audio.ts';
+import { DEFAULT_VOLUME, Sound } from './audio.ts';
 import { blockColor, Board } from './board.ts';
 import {
   boardRandom, currentStreak, DAILY_MISSES, dailyFinished, dailyLength, dailyMisses, dailySequence, dailySpan, dayDate,
@@ -15,10 +15,12 @@ import { Music } from './music.ts';
 import {
   advance, DROPS_PER_SESSION, isFinished, makeSequence, newStaircase, stayAt, threshold, type Staircase,
 } from './staircase.ts';
-import { addSession, clearResults, load, save, type Direction, type Lang, type Mode } from './store.ts';
+import { addSession, clearResults, load, save, type Direction, type Lang, type Mode, type Speed } from './store.ts';
 
 const LIT_MS = 560;
 const GAP_MS = 340;
+/** Multiplies the playback times. The daily challenge ignores it, to stay equal for everyone. */
+const PACE: Record<Speed, number> = { slow: 1.4, normal: 1, fast: 0.7 };
 const READY_MS = 800;
 const TAP_LIT_MS = 170;
 /** Color chain moves to the next background each time the chain grows. */
@@ -29,7 +31,9 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const saved = load();
 const sound = new Sound();
 sound.enabled = saved.sound;
+sound.setVolume(saved.soundVolume);
 const music = new Music(saved.music, saved.mode);
+music.setVolume(saved.musicVolume);
 applyLang(saved.lang ?? detectLang());
 const board = new Board($('board'), document.querySelector('canvas')!);
 
@@ -129,8 +133,11 @@ function render() {
   for (const b of document.querySelectorAll<HTMLElement>('button[data-mode]')) {
     b.setAttribute('aria-pressed', String(b.dataset.mode === saved.mode));
   }
-  $('music').setAttribute('aria-pressed', String(saved.music));
-  $('sound').setAttribute('aria-pressed', String(saved.sound));
+  renderVolume('sound');
+  renderVolume('music');
+  for (const b of document.querySelectorAll<HTMLElement>('[data-speed]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.speed === saved.speed));
+  }
   for (const b of document.querySelectorAll<HTMLElement>('[data-direction]')) {
     b.setAttribute('aria-pressed', String(b.dataset.direction === saved.direction));
   }
@@ -141,6 +148,39 @@ function render() {
   renderPips();
   board.lock(phase !== 'recall');
 }
+
+type Channel = 'sound' | 'music';
+const volumeOf = (c: Channel) => (c === 'sound' ? saved.soundVolume : saved.musicVolume);
+const audible = (c: Channel) => saved[c] && volumeOf(c) > 0;
+
+function renderVolume(c: Channel) {
+  $(c).setAttribute('aria-pressed', String(audible(c)));
+  const slider = $<HTMLInputElement>(`${c}-volume`);
+  const percent = Math.round(volumeOf(c) * 100);
+  const text = audible(c) ? formatPercent(percent, 100) : t('muted');
+  slider.value = String(percent);
+  slider.style.setProperty('--fill', `${percent}%`);
+  slider.setAttribute('aria-valuetext', text);
+  $(`${c}-value`).textContent = text;
+}
+
+function setChannel(c: Channel, on: boolean, volume = volumeOf(c)) {
+  saved[c] = on;
+  if (c === 'sound') {
+    saved.soundVolume = volume;
+    sound.enabled = on;
+    sound.setVolume(volume);
+  } else {
+    saved.musicVolume = volume;
+    music.setVolume(volume);
+    music.setEnabled(on);
+  }
+  save(saved);
+  render();
+}
+
+/** The header buttons. Turning a channel on from zero volume goes back to the default. */
+const toggleChannel = (c: Channel) => setChannel(c, !audible(c), volumeOf(c) || DEFAULT_VOLUME);
 
 function renderTheme() {
   const root = document.documentElement;
@@ -237,12 +277,13 @@ async function playback(id: number, message: Key = 'watch') {
   }
   if (!(await wait(READY_MS, id))) return;
   const { lit, gap } = colorMode() ? chainTiming(sequence.length) : { lit: LIT_MS, gap: GAP_MS };
+  const pace = dailyMode() ? 1 : PACE[saved.speed];
   for (const block of sequence) {
     board.light(block, true);
     sound.block(block);
-    if (!(await wait(lit, id))) return;
+    if (!(await wait(lit * pace, id))) return;
     board.light(block, false);
-    if (!(await wait(gap, id))) return;
+    if (!(await wait(gap * pace, id))) return;
   }
   setPhase('recall', reversed() ? 'recallReverse' : 'recallForward');
 }
@@ -585,20 +626,30 @@ $('replay').addEventListener('click', () => {
 });
 
 $('sound').addEventListener('click', () => {
-  saved.sound = sound.enabled = !saved.sound;
-  save(saved);
-  render();
+  toggleChannel('sound');
   if (saved.sound) {
     sound.unlock();
     if (phase === 'idle') sound.block(5);
   }
 });
-$('music').addEventListener('click', () => {
-  saved.music = !saved.music;
-  save(saved);
-  music.setEnabled(saved.music);
-  render();
+$('music').addEventListener('click', () => toggleChannel('music'));
+for (const c of ['sound', 'music'] as const) {
+  const slider = $<HTMLInputElement>(`${c}-volume`);
+  // Moving a slider also turns a muted channel back on.
+  slider.addEventListener('input', () => setChannel(c, true, slider.valueAsNumber / 100));
+}
+// A block tone when the slider settles, to judge the new level by.
+$('sound-volume').addEventListener('change', () => {
+  sound.unlock();
+  sound.block(5);
 });
+for (const b of document.querySelectorAll<HTMLElement>('[data-speed]')) {
+  b.addEventListener('click', () => {
+    saved.speed = b.dataset.speed as Speed;
+    save(saved);
+    render();
+  });
+}
 // Browsers only allow audio after an interaction, so music begins with the first one.
 for (const type of ['click', 'keydown']) {
   document.addEventListener(type, () => music.attach(sound.unlock()), { capture: true });
@@ -651,6 +702,7 @@ for (const b of document.querySelectorAll<HTMLElement>('button[data-mode]')) {
   b.addEventListener('click', () => setMode(b.dataset.mode as Mode));
 }
 
+$('open-settings').addEventListener('click', () => openDialog('settings'));
 $('open-help').addEventListener('click', () => openDialog('help'));
 $('open-history').addEventListener('click', () => {
   clearArmed = false;

@@ -234,6 +234,24 @@ dialog::backdrop { background: rgb(10 11 15 / 0.66); }
 dialog h2 { margin: 0 0 16px; font-size: 1.375rem; font-weight: 660; }
 dialog h3 { margin: 0 0 8px; font-size: 1rem; font-weight: 640; }
 dialog .switch { margin-bottom: 12px; }
+.setting { display: grid; grid-template-columns: 1fr auto; align-items: center; margin-bottom: 14px; font-weight: 540; }
+.setting output { color: var(--muted); font-variant-numeric: tabular-nums; }
+.setting.row { gap: 8px 16px; }
+@media (max-width: 420px) { .setting.row { grid-template-columns: 1fr; } .setting.row button { flex: 1; } }
+input[type='range'] {
+  grid-column: 1 / -1;
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--lit) var(--fill), var(--well) var(--fill)); }
+input[type='range']::-moz-range-track { height: 8px; border-radius: 4px; background: var(--well); }
+input[type='range']::-moz-range-progress { height: 8px; border-radius: 4px; background: var(--lit); }
+input[type='range']::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -8px; border-radius: 7px; background: var(--lit); box-shadow: 0 3px 0 var(--lit-side); }
+input[type='range']::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 7px; background: var(--lit); box-shadow: 0 3px 0 var(--lit-side); }
 #install { margin-bottom: 20px; }
 dialog p { margin: 0 0 12px; max-width: 62ch; }
 .muted { color: var(--muted); font-size: 0.875rem; }
@@ -303,7 +321,7 @@ h4 { margin: 0; font-size: 0.9375rem; font-weight: 560; }
 #chart-tip p { margin: 0 0 4px; color: #a3acbd; }
 #chart-tip b { font-size: 0.9375rem; }
 
-@media (max-width: 860px) {
+@media (max-width: 980px) {
   #app { grid-template: 'head' auto 'stats' auto 'board' minmax(0, 1fr) 'foot' auto / minmax(0, 1fr); }
   header { justify-content: space-between; gap: 8px; padding: 8px 8px 4px 16px; }
   .stats { justify-content: space-between; gap: 12px; padding: 4px 16px 8px; }
@@ -316,7 +334,9 @@ h4 { margin: 0; font-size: 0.9375rem; font-weight: 560; }
 @media (max-width: 480px) {
   .tools { gap: 0; }
   h1 { font-size: 0.875rem; white-space: normal; line-height: 1.2; }
-  .icon { width: 38px; padding: 10px 7px; }
+  /* The language switch is in Settings too, where narrow screens have room for it. */
+  .header-lang { display: none; }
+  .icon { width: 42px; padding: 10px 9px; }
   #setup { gap: 4px 12px; }
   #setup .segmented, #start { width: 100%; }
   #setup .segmented button { flex: 1 0 auto; padding: 0 10px; }
@@ -330,8 +350,7 @@ h4 { margin: 0; font-size: 0.9375rem; font-weight: 560; }
 
 @media (max-width: 359px) {
   header { padding-left: 12px; gap: 4px; }
-  .segmented.small button { min-width: 32px; padding: 0 5px; }
-  .icon { width: 34px; padding: 10px 5px; }
+  .icon { width: 38px; padding: 10px 7px; }
 }
 
 /* Phones on their side: board on the left, everything else in a column on the right. */
@@ -341,8 +360,8 @@ h4 { margin: 0; font-size: 0.9375rem; font-weight: 560; }
   header { padding: 4px 8px; justify-content: space-between; gap: 4px; }
   h1 { font-size: 0.875rem; white-space: normal; line-height: 1.2; }
   .tools { gap: 0; }
+  .header-lang { display: none; }
   .icon { width: 38px; padding: 10px 7px; }
-  .segmented.small button { min-width: 34px; padding: 0 6px; }
   .stats { justify-content: space-between; gap: 8px; padding: 0 12px 4px; }
   .stats dt { font-size: 0.75rem; }
   footer { padding: 4px 12px 8px; gap: 6px; overflow: auto; justify-content: safe center; }

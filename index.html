@@ -14,7 +14,7 @@
       <header>
         <h1>Krugou's Spatial Span</h1>
         <div class="tools">
-          <div class="segmented small" role="group" data-i18n-label="language">
+          <div class="segmented small header-lang" role="group" data-i18n-label="language">
             <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
             <button type="button" data-lang="fi" lang="fi" aria-label="Suomi">FI</button>
           </div>
@@ -26,6 +26,9 @@
           </button>
           <button type="button" class="icon" id="open-history" data-i18n-label="history">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.4L4.5 8.8M4.5 4.5v4.3h4.3M12 8v4.3l2.8 1.7" /></svg>
+          </button>
+          <button type="button" class="icon" id="open-settings" data-i18n-label="settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.8" /><circle cx="8" cy="17" r="2.8" /></svg>
           </button>
           <button type="button" class="icon" id="open-help" data-i18n-label="help">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9.2a3 3 0 1 1 4.4 2.6c-.9.5-1.4 1.1-1.4 2.2M12 17.4v.1" /><circle cx="12" cy="12" r="8.5" /></svg>
@@ -145,6 +148,37 @@
         <button type="button" class="secondary" id="clear"></button>
         <button type="button" class="primary" data-close data-i18n="close"></button>
       </div>
+    </dialog>
+
+    <dialog id="settings" aria-labelledby="settings-title">
+      <h2 id="settings-title" data-i18n="settings"></h2>
+      <div class="setting">
+        <label for="sound-volume" data-i18n="soundVolume"></label>
+        <output for="sound-volume" id="sound-value"></output>
+        <input type="range" id="sound-volume" min="0" max="100" step="5" />
+      </div>
+      <div class="setting">
+        <label for="music-volume" data-i18n="musicVolume"></label>
+        <output for="music-volume" id="music-value"></output>
+        <input type="range" id="music-volume" min="0" max="100" step="5" />
+      </div>
+      <div class="setting row">
+        <span data-i18n="speed"></span>
+        <div class="segmented" role="group" data-i18n-label="speed" aria-describedby="speed-help">
+          <button type="button" data-speed="slow" data-i18n="slow"></button>
+          <button type="button" data-speed="normal" data-i18n="normal"></button>
+          <button type="button" data-speed="fast" data-i18n="fast"></button>
+        </div>
+      </div>
+      <p class="muted" id="speed-help" data-i18n="speedHelp"></p>
+      <div class="setting row">
+        <span data-i18n="language"></span>
+        <div class="segmented" role="group" data-i18n-label="language">
+          <button type="button" data-lang="en" lang="en">English</button>
+          <button type="button" data-lang="fi" lang="fi">Suomi</button>
+        </div>
+      </div>
+      <div class="actions"><button type="button" class="primary" data-close data-i18n="close"></button></div>
     </dialog>
 
     <dialog id="help" aria-labelledby="help-title">

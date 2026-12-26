@@ -12,7 +12,8 @@ A browser-based Corsi block-tapping game for visuospatial memory. Watch the bloc
 - A progress chart in History shows your longest span and threshold over time.
 - Installable, and playable offline after the first visit.
 - **Keyboard mode** puts a letter on every block so you can play without a mouse. Arrow keys with Space or Enter always work.
-- Generated background music for each mode, with separate music and sound switches.
+- Generated background music for each mode, with separate switches and volumes for music and sound.
+- Three sequence speeds for Classic and Color chain; the daily challenge always runs at normal speed.
 - English and Finnish. Results stay in your browser (`localStorage`).
 
 This is a game, not a clinical test.

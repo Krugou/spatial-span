@@ -1,3 +1,4 @@
+import { DEFAULT_VOLUME, volumeGain } from './audio.ts';
 import type { Mode } from './store.ts';
 
 // Semitones from A2. Both loops share the blocks' A major key, so cues never clash.
@@ -25,6 +26,7 @@ export class Music {
   private enabled: boolean;
   private mode: Mode;
   private ducked = false;
+  private volume = DEFAULT_VOLUME;
 
   constructor(enabled: boolean, mode: Mode) {
     this.enabled = enabled;
@@ -61,16 +63,21 @@ export class Music {
     this.pump();
   }
 
+  setVolume(volume: number) {
+    this.volume = volume;
+    this.level(0.05);
+  }
+
   duck(on: boolean) {
     if (on === this.ducked) return;
     this.ducked = on;
     this.level();
   }
 
-  private level() {
+  private level(ease = 0.25) {
     if (!this.ctx || !this.master) return;
     const target = !this.enabled ? 0 : this.ducked ? DUCKED : LEVEL;
-    this.master.gain.setTargetAtTime(target, this.ctx.currentTime, 0.25);
+    this.master.gain.setTargetAtTime(target * volumeGain(this.volume), this.ctx.currentTime, ease);
   }
 
   /** Fades out whatever is still ringing and restarts the loop on a fresh channel. */
