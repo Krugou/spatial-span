@@ -97,6 +97,26 @@
       </dl>
       <h3 data-i18n="classic"></h3>
       <p id="no-history" data-i18n="noHistory"></p>
+      <section id="progress" aria-labelledby="progress-title">
+        <div class="chart-head">
+          <h4 id="progress-title" data-i18n="progressTitle"></h4>
+          <div class="segmented small" role="group" data-i18n-label="direction">
+            <button type="button" data-chart="forward" data-i18n="forward"></button>
+            <button type="button" data-chart="reverse" data-i18n="reverse"></button>
+          </div>
+        </div>
+        <p id="progress-empty" class="muted" data-i18n="progressEmpty"></p>
+        <div id="chart-card">
+          <div class="legend">
+            <span><i class="key span"></i><span data-i18n="maxSpan"></span></span>
+            <span><i class="key threshold"></i><span data-i18n="threshold"></span></span>
+          </div>
+          <div class="chart-wrap">
+            <div id="chart" tabindex="0" role="group"></div>
+            <div id="chart-tip" role="status" hidden></div>
+          </div>
+        </div>
+      </section>
       <div class="scroll" id="history-table" tabindex="0" role="region" data-i18n-label="history">
         <table>
           <thead>
@@ -127,6 +147,8 @@
       <p data-i18n="helpKeys"></p>
       <label class="switch"><input type="checkbox" role="switch" data-keys /><span data-i18n="keys"></span></label>
       <p data-i18n="help5"></p>
+      <p data-i18n="installHelp"></p>
+      <button type="button" class="secondary" id="install" data-i18n="install" hidden></button>
       <p class="muted" data-i18n="disclaimer"></p>
       <div class="actions"><button type="button" class="primary" data-close data-i18n="close"></button></div>
     </dialog>

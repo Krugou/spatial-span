@@ -61,6 +61,11 @@ const en = {
   again: 'Play again',
   noHistory: 'No sessions yet. Finish one and it will show up here.',
   date: 'Date',
+  progressTitle: 'Progress by session',
+  progressLabel: 'Progress chart, {n} sessions. Use the arrow keys to read each one; the table below has the same numbers.',
+  progressEmpty: 'Finish two sessions in this recall order to see your progress.',
+  install: 'Install the game',
+  installHelp: 'The game works without a connection once it has loaded. You can also install it from your browser menu, for example with Add to Home Screen.',
   clear: 'Clear results',
   clearConfirm: 'Clear everything?',
   help1: 'Blocks light up one at a time. When they stop, tap them in the same order. In Reverse, start from the last one.',
@@ -136,6 +141,11 @@ const fi: Record<Key, string> = {
   again: 'Pelaa uudelleen',
   noHistory: 'Ei vielä pelejä. Pelaa yksi loppuun, niin se näkyy täällä.',
   date: 'Päivä',
+  progressTitle: 'Kehitys peleittäin',
+  progressLabel: 'Kehityskaavio, {n} peliä. Lue pelit yksitellen nuolinäppäimillä; samat luvut ovat alla olevassa taulukossa.',
+  progressEmpty: 'Pelaa kaksi peliä tässä toistojärjestyksessä, niin näet kehityksesi.',
+  install: 'Asenna peli',
+  installHelp: 'Kun peli on kerran latautunut, se toimii ilman verkkoyhteyttä. Voit myös asentaa sen selaimen valikosta, esimerkiksi valitsemalla Lisää Koti-valikkoon.',
   clear: 'Tyhjennä tulokset',
   clearConfirm: 'Tyhjennetäänkö kaikki?',
   help1: 'Palikat syttyvät yksi kerrallaan. Kun sarja päättyy, napauta palikat samassa järjestyksessä. Takaperin pelatessa aloita viimeisestä.',
@@ -183,6 +193,9 @@ export const formatNumber = (n: number) =>
 
 export const formatPercent = (part: number, whole: number) =>
   whole ? new Intl.NumberFormat(current, { style: 'percent' }).format(part / whole) : '–';
+
+export const formatDay = (at: number) =>
+  new Intl.DateTimeFormat(current === 'fi' ? 'fi-FI' : 'en-GB', { day: 'numeric', month: 'numeric' }).format(at);
 
 export const formatDate = (at: number) =>
   new Intl.DateTimeFormat(current === 'fi' ? 'fi-FI' : 'en-GB', {

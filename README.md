@@ -8,6 +8,8 @@ A browser-based Corsi block-tapping game for visuospatial memory. Watch the bloc
 - **Threshold** is the average, over the step-downs, of the length just below the one you missed twice.
 - **Practice** never ends, allows one replay per round, and does not affect your saved results.
 - **Color chain** is a second, more colorful mode: one sequence that grows by a block each round and speeds up, three lives, and a score with a streak multiplier.
+- A progress chart in History shows your longest span and threshold over time.
+- Installable, and playable offline after the first visit.
 - **Keyboard mode** puts a letter on every block so you can play without a mouse. Arrow keys with Space or Enter always work.
 - Generated background music for each mode, with separate music and sound switches.
 - English and Finnish. Results stay in your browser (`localStorage`).

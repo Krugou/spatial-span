@@ -234,6 +234,7 @@ dialog::backdrop { background: rgb(10 11 15 / 0.66); }
 dialog h2 { margin: 0 0 16px; font-size: 1.375rem; font-weight: 660; }
 dialog h3 { margin: 0 0 8px; font-size: 1rem; font-weight: 640; }
 dialog .switch { margin-bottom: 12px; }
+#install { margin-bottom: 20px; }
 dialog p { margin: 0 0 12px; max-width: 62ch; }
 .muted { color: var(--muted); font-size: 0.875rem; }
 .badge { color: var(--lit); font-weight: 620; }
@@ -251,6 +252,42 @@ td:first-child { white-space: nowrap; }
 @media not all and (any-pointer: fine) {
   .keys-switch { display: none; }
 }
+
+/* The plot keeps one surface in both modes, because its colors are checked against it. */
+#progress { margin-bottom: 20px; --span: #5b9be6; --threshold: #d98030; --plot: #1b1e26; }
+.chart-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+h4 { margin: 0; font-size: 0.9375rem; font-weight: 560; }
+#chart-card { padding: 12px 8px 8px; border-radius: 10px; background: var(--plot); color: #e8ecf3; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 0 8px; font-size: 0.8125rem; }
+.key { display: inline-block; width: 16px; height: 3px; margin-right: 8px; border-radius: 2px; vertical-align: middle; }
+.key.span { background: var(--span); }
+.key.threshold { background: var(--threshold); }
+.chart-wrap { position: relative; }
+#chart { height: 190px; touch-action: pan-y; border-radius: 6px; cursor: crosshair; }
+#chart svg { display: block; }
+#chart text { fill: #a3acbd; font-size: 12px; font-variant-numeric: tabular-nums; }
+#chart text.value { fill: #e8ecf3; font-size: 13px; font-weight: 640; }
+#chart .grid { stroke: #2d3340; }
+#chart .crosshair { stroke: #78839a; }
+#chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+#chart .line.span { stroke: var(--span); }
+#chart .line.threshold { stroke: var(--threshold); }
+#chart .dot { stroke: var(--plot); stroke-width: 2; }
+#chart .dot.span { fill: var(--span); }
+#chart .dot.threshold { fill: var(--threshold); }
+#chart-tip {
+  position: absolute;
+  top: 8px;
+  padding: 8px 12px;
+  border: 1px solid #3a4152;
+  border-radius: 8px;
+  background: #282d39;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#chart-tip p { margin: 0 0 4px; color: #a3acbd; }
+#chart-tip b { font-size: 0.9375rem; }
 
 @media (max-width: 860px) {
   #app { grid-template: 'head' auto 'stats' auto 'board' minmax(0, 1fr) 'foot' auto / minmax(0, 1fr); }

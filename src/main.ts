@@ -2,6 +2,7 @@ import '@fontsource-variable/archivo';
 import './style.css';
 import { Sound } from './audio.ts';
 import { blockColor, Board } from './board.ts';
+import { ProgressChart, progress } from './chart.ts';
 import { advanceChain, chainTiming, extend, LIVES, newChain, START_CHAIN, type Chain } from './chain.ts';
 import {
   applyLang, detectLang, formatDate, formatNumber, formatPercent, getLang, t, type Key,
@@ -357,7 +358,24 @@ function renderResult() {
   $('result-drops').textContent = t('missedTwice', { list: shown.drops.join(', ') });
 }
 
+const chart = new ProgressChart($('chart'), $('chart-tip'));
+let chartDirection: Direction = saved.direction;
+
+function renderProgress() {
+  const points = progress(saved.history, chartDirection);
+  const enough = points.filter((p) => p.span !== null || p.threshold !== null).length > 1;
+  $('progress').hidden = !saved.history.length;
+  $('progress-empty').hidden = enough;
+  $('chart-card').hidden = !enough;
+  $('chart').setAttribute('aria-label', t('progressLabel', { n: points.length }));
+  for (const b of document.querySelectorAll<HTMLElement>('[data-chart]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.chart === chartDirection));
+  }
+  chart.show(enough ? points : []);
+}
+
 function renderHistory() {
+  renderProgress();
   $('best-forward').textContent = String(saved.best.forward || '–');
   $('best-reverse').textContent = String(saved.best.reverse || '–');
   $('total-accuracy').textContent = formatPercent(saved.correct, saved.rounds);
@@ -472,6 +490,27 @@ document.addEventListener('keydown', (e) => {
   else if (board.pressKey(e.key)) e.preventDefault();
 });
 
+for (const b of document.querySelectorAll<HTMLElement>('[data-chart]')) {
+  b.addEventListener('click', () => {
+    chartDirection = b.dataset.chart as Direction;
+    renderProgress();
+  });
+}
+
+// Chrome and Edge offer an install prompt; elsewhere the help text points to the browser menu.
+let installPrompt: (Event & { prompt(): Promise<unknown> }) | null = null;
+addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e as Event & { prompt(): Promise<unknown> };
+  $('install').hidden = false;
+});
+$('install').addEventListener('click', () => {
+  void installPrompt?.prompt();
+  // A prompt can only be shown once; the browser sends a new event if it is dismissed.
+  installPrompt = null;
+  $('install').hidden = true;
+});
+
 function setMode(mode: Mode) {
   saved.mode = mode;
   save(saved);
@@ -486,6 +525,9 @@ for (const b of document.querySelectorAll<HTMLElement>('button[data-mode]')) {
 $('open-help').addEventListener('click', () => openDialog('help'));
 $('open-history').addEventListener('click', () => {
   clearArmed = false;
+  // Open on the current recall order, unless only the other one has results.
+  const other = saved.direction === 'forward' ? 'reverse' : 'forward';
+  chartDirection = progress(saved.history, saved.direction).length ? saved.direction : other;
   renderHistory();
   openDialog('history');
 });
