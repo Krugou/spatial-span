@@ -8,9 +8,11 @@ import {
 } from './daily.ts';
 import { ProgressChart, progress } from './chart.ts';
 import { advanceChain, chainTiming, extend, LIVES, newChain, START_CHAIN, type Chain } from './chain.ts';
+import { Gags } from './gags.ts';
 import {
   applyLang, detectLang, formatDate, formatFullDay, formatNumber, formatPercent, getLang, t, type Key,
 } from './i18n.ts';
+import { dropDigits, recallTitle, split } from './letters.ts';
 import { Music } from './music.ts';
 import {
   advance, DROPS_PER_SESSION, isFinished, makeSequence, newStaircase, stayAt, threshold, type Staircase,
@@ -36,6 +38,8 @@ const music = new Music(saved.music, saved.mode);
 music.setVolume(saved.musicVolume);
 applyLang(saved.lang ?? detectLang());
 const board = new Board($('board'), document.querySelector('canvas')!);
+const gags = new Gags(board);
+gags.onHiccup = () => sound.hiccup();
 
 type Phase = 'idle' | 'watch' | 'recall' | 'feedback' | 'choose';
 let phase: Phase = 'idle';
@@ -47,6 +51,8 @@ let replayUsed = false;
 let beatBest = false;
 let status: Key = 'introForward';
 let clearArmed = false;
+/** Shown instead of the status during the tour of the gags. */
+let caption: Key | null = null;
 /** Bumped to cancel whatever timed step is in progress. */
 let run = 0;
 let interrupted = false;
@@ -87,7 +93,9 @@ async function wait(ms: number, id: number) {
 function render() {
   const idle = phase === 'idle';
   if (idle) status = introKey();
-  const text = t(status);
+  gags.allow(idle || phase === 'choose');
+  if (!idle) caption = null;
+  const text = t(caption ?? status);
   if ($('status').textContent !== text) $('status').textContent = text;
   $('status').dataset.tone = status.startsWith('miss') ? 'miss' : status === 'correct' || status === 'chooseNext' ? 'good' : '';
 
@@ -144,7 +152,6 @@ function render() {
   for (const b of document.querySelectorAll<HTMLElement>('[data-lang]')) {
     b.setAttribute('aria-pressed', String(b.dataset.lang === getLang()));
   }
-  $('version').textContent = t('version', { v: __APP_VERSION__ });
   renderPips();
   board.lock(phase !== 'recall');
 }
@@ -390,6 +397,7 @@ async function finishRound(ok: boolean, tapped = -1, expected = -1) {
     // The player decides what comes next: see the #stay and #longer buttons.
     const boardHadFocus = $('board').contains(document.activeElement);
     setPhase('choose', 'chooseNext');
+    gags.celebrate();
     if (boardHadFocus || saved.keys) $('longer').focus({ preventScroll: true });
     return;
   } else {
@@ -692,6 +700,7 @@ $('install').addEventListener('click', () => {
 });
 
 function setMode(mode: Mode) {
+  gags.fiddle();
   saved.mode = mode;
   save(saved);
   music.setMode(mode);
@@ -724,6 +733,7 @@ $('clear').addEventListener('click', () => {
 
 for (const b of document.querySelectorAll<HTMLElement>('[data-direction]')) {
   b.addEventListener('click', () => {
+    gags.fiddle();
     saved.direction = b.dataset.direction as Direction;
     save(saved);
     render();
@@ -739,11 +749,13 @@ for (const b of document.querySelectorAll<HTMLElement>('[data-lang]')) {
   });
 }
 $<HTMLInputElement>('practice').addEventListener('change', (e) => {
+  gags.fiddle();
   saved.practice = (e.target as HTMLInputElement).checked;
   save(saved);
   render();
 });
 $<HTMLInputElement>('shift').addEventListener('change', (e) => {
+  gags.fiddle();
   saved.shift = (e.target as HTMLInputElement).checked;
   save(saved);
   board.arrange(saved.shift);
@@ -755,3 +767,52 @@ board.setColorful(colorMode());
 board.setKeys(saved.keys);
 void document.fonts.ready.then(() => board.setKeys(saved.keys));
 render();
+
+const title = split(document.querySelector('h1')!);
+document.querySelector('h1')!.addEventListener('click', () => {
+  if (phase === 'idle') void recallTitle(title);
+});
+$('version').textContent = __APP_VERSION__;
+const digits = split($('version'));
+$('version').addEventListener('click', () => void dropDigits(digits));
+
+/** Every gag in a row, at ?showgags=true. Starting a game ends it. */
+async function tour() {
+  const shows: [Key, number, () => void][] = [
+    ['gagEyes', 5, () => gags.play('eyes')],
+    ['gagHiccup', 5, () => gags.play('hiccup')],
+    ['gagDizzy', 4.5, () => gags.play('dizzy')],
+    ['gagSneak', 7, () => gags.play('sneak')],
+    ['gagCaught', 3, () => gags.play('leave')],
+    ['gagCat', 10, () => gags.play('cat')],
+    ['gagLeave', 4, () => gags.play('leave')],
+    ['gagPenguin', 4, () => gags.play('penguin')],
+    ['gagTitle', 5.5, () => void recallTitle(title)],
+    ['gagVersion', 5, () => {
+      $<HTMLDialogElement>('help').showModal();
+      $('version').scrollIntoView({ block: 'center' });
+      void dropDigits(digits);
+    }],
+    ['gagSanta', 3, () => gags.play('santa')],
+    ['gagStudent', 3, () => gags.play('student')],
+    ['gagFlowers', 3, () => gags.play('flowers')],
+    ['gagTophat', 3, () => gags.play('tophat')],
+    ['gagNight', 4, () => gags.play('nightcap')],
+  ];
+  // The fixed layout always has room for a walk.
+  board.arrange(false);
+  gags.tour(true);
+  for (const [key, seconds, play] of shows) {
+    caption = key;
+    render();
+    play();
+    await new Promise((r) => setTimeout(r, seconds * 1000));
+    if (key === 'gagVersion') $<HTMLDialogElement>('help').close();
+    if (!caption) break;
+  }
+  caption = null;
+  gags.tour(false);
+  if (phase === 'idle') board.arrange(saved.shift);
+  render();
+}
+if (new URLSearchParams(location.search).get('showgags') === 'true') void tour();

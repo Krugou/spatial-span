@@ -12,6 +12,24 @@ interface Slot {
   dy: number;
 }
 
+/** Where a block is on screen. */
+export interface Spot {
+  x: number;
+  y: number;
+}
+
+/** Decorations drawn with the blocks. Drawing on a block uses its center as origin and its width as 1. */
+export interface Stage {
+  /** Returns whether it needs another frame. */
+  step(ms: number): boolean;
+  scatter(): void;
+  pose(index: number): { dx: number; dy: number; turn: number } | null;
+  drawUnder(g: CanvasRenderingContext2D, index: number): void;
+  drawFace(g: CanvasRenderingContext2D, index: number, spot: Spot, size: number): void;
+  drawTop(g: CanvasRenderingContext2D, index: number): void;
+  drawOver(g: CanvasRenderingContext2D, spots: readonly Spot[], size: number, width: number, height: number): void;
+}
+
 interface Block {
   x: number;
   y: number;
@@ -90,6 +108,12 @@ function randomSlots(rnd: () => number): Slot[] {
 
 export class Board {
   onTap: (index: number) => void = () => {};
+  /** A tap while no answer is expected. */
+  onPoke: (index: number) => void = () => {};
+  stage: Stage | null = null;
+  /** The grid on screen, and the cell each block is in. */
+  private grid = { cols: 4, rows: 3, cw: 0, ch: 0, left: 0, top: 0 };
+  private cells: { col: number; row: number }[] = [];
   private slots: Slot[] = FIXED;
   private blocks: Block[] = [];
   private buttons: HTMLButtonElement[] = [];
@@ -154,7 +178,40 @@ export class Board {
 
   arrange(shift: boolean, rnd: () => number = Math.random) {
     this.slots = shift ? randomSlots(rnd) : FIXED;
+    this.stage?.scatter();
     this.place(this.calm.matches);
+  }
+
+  box() {
+    return this.host.getBoundingClientRect();
+  }
+
+  /** The block nearest the bottom of the board. */
+  lowest() {
+    let best = 0;
+    for (let i = 1; i < this.count; i++) if (this.blocks[i]!.ty > this.blocks[best]!.ty) best = i;
+    return best;
+  }
+
+  /** One below the top row, where a hat has headroom. */
+  hatBlock() {
+    return Math.max(0, this.cells.findIndex((c) => c.row === 1));
+  }
+
+  /** A random block with an empty cell beside it, and the way there in block widths. */
+  freeStep(): { index: number; dx: number; dy: number } | null {
+    const { cols, rows, cw, ch, left, top } = this.grid;
+    const bed = this.lowest();
+    const steps = this.cells.flatMap(({ col, row }, index) =>
+      index === bed ? [] : [[1, 0], [-1, 0], [0, 1], [0, -1]].flatMap(([x, y]) => {
+        const c = col + x!;
+        const r = row + y!;
+        if (c < 0 || r < 0 || c >= cols || r >= rows || this.cells.some((o) => o.col === c && o.row === r)) return [];
+        const b = this.blocks[index]!;
+        return [{ index, dx: (left + (c + 0.5) * cw - b.tx) / this.size, dy: (top + (r + 0.5) * ch - b.ty) / this.size }];
+      }),
+    );
+    return steps[Math.floor(Math.random() * steps.length)] ?? null;
   }
 
   setKeys(on: boolean) {
@@ -234,7 +291,10 @@ export class Board {
   }
 
   private tap(index: number) {
-    if (this.locked) return;
+    if (this.locked) {
+      this.onPoke(index);
+      return;
+    }
     const block = this.blocks[index]!;
     block.down = true;
     setTimeout(() => {
@@ -296,6 +356,8 @@ export class Board {
     const slackY = Math.max(0, (ch - size - gap) / 2);
     this.size = size;
     this.keys = [];
+    this.cells = [];
+    this.grid = { cols, rows, cw, ch, left: (W - rw) / 2, top: (H - rh) / 2 };
 
     this.blocks.forEach((b, i) => {
       const slot = this.slots[i];
@@ -310,6 +372,7 @@ export class Board {
         ? [slot.row, slot.col, slot.dy, slot.dx]
         : [slot.col, slot.row, slot.dx, slot.dy];
       this.keys[i] = (portrait ? KEYS_TALL : KEYS_WIDE)[row * cols + col]!;
+      this.cells[i] = { col, row };
       b.tx = (W - rw) / 2 + (col + 0.5) * cw + dx * slackX;
       b.ty = (H - rh) / 2 + (row + 0.5) * ch + dy * slackY;
       if (snap || b.scale < 0.05) {
@@ -326,7 +389,7 @@ export class Board {
     this.wake();
   }
 
-  private wake() {
+  wake() {
     if (this.frame) return;
     this.last = performance.now();
     this.frame = requestAnimationFrame(this.tick);
@@ -358,6 +421,7 @@ export class Board {
     }
     this.bits = this.bits.filter((p) => p.age < p.life);
     if (this.bits.length) moving = true;
+    if (this.stage?.step(dt)) moving = true;
     this.draw();
     this.frame = moving ? requestAnimationFrame(this.tick) : 0;
   };
@@ -365,7 +429,24 @@ export class Board {
   private draw() {
     const { ctx } = this;
     ctx.clearRect(0, 0, this.host.clientWidth, this.host.clientHeight);
-    for (const b of this.blocks) if (b.scale > 0.01) this.drawBlock(b);
+    this.blocks.forEach((b, i) => {
+      if (b.scale <= 0.01) return;
+      const pose = this.stage?.pose(i);
+      ctx.save();
+      if (pose) {
+        ctx.translate(b.x + pose.dx * this.size, b.y + pose.dy * this.size);
+        ctx.rotate(pose.turn);
+        ctx.translate(-b.x, -b.y);
+      }
+      this.decorate(b, 0, 0, () => this.stage?.drawUnder(ctx, i));
+      this.drawBlock(b);
+      // Eyes make room for the key label, like the shapes do.
+      const [ex, ey] = this.keysOn ? [0.1, 0.17] : [0, -0.04];
+      this.decorate(b, ex, ey, () => this.stage?.drawFace(ctx, i, b, this.size));
+      this.decorate(b, 0, -0.55, () => this.stage?.drawTop(ctx, i));
+      ctx.restore();
+    });
+    this.stage?.drawOver(ctx, this.blocks, this.size, this.host.clientWidth, this.host.clientHeight);
     for (const p of this.bits) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, (1 - p.age / p.life) * 2);
@@ -375,6 +456,16 @@ export class Board {
       ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.66);
       ctx.restore();
     }
+  }
+
+  private decorate(b: Block, x: number, y: number, draw: () => void) {
+    if (!this.stage) return;
+    const s = this.size * b.scale;
+    this.ctx.save();
+    this.ctx.translate(b.x + x * s, b.y + y * s);
+    this.ctx.scale(s, s);
+    draw();
+    this.ctx.restore();
   }
 
   private drawBlock(b: Block) {

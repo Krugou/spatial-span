@@ -61,6 +61,11 @@ export class Sound {
     this.note(freq * 2, 0, 0.22, 0.05, 'triangle');
   }
 
+  hiccup() {
+    this.note(520, 0, 0.09, 0.1);
+    this.note(860, 0.06, 0.1, 0.09);
+  }
+
   success() {
     this.note(BASE * 3, 0, 0.3, 0.07);
     this.note(BASE * 4, 0.1, 0.45, 0.07);

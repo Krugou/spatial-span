@@ -268,7 +268,10 @@ dialog p { margin: 0 0 12px; max-width: 62ch; }
   text-align: center;
 }
 #result-marks i.missed { background: var(--well); color: var(--miss); }
-#version { color: inherit; }
+#help a { color: inherit; }
+#version { display: inline-block; padding: 6px 2px; cursor: pointer; }
+.word { display: inline-block; white-space: nowrap; }
+.word span { display: inline-block; }
 .badge { color: var(--lit); font-weight: 620; }
 .figures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 0 0 20px; }
 .figures dd { font-size: 2.25rem; line-height: 1.15; }

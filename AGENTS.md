@@ -13,6 +13,7 @@
 - `src/staircase.ts`: pure rules (length up/down, thresholds, sequences). Covered by `test/`.
 - `src/chain.ts`: pure rules for the Color chain mode. Covered by `test/`.
 - `src/daily.ts`: pure rules for the daily challenge. Covered by `test/`. Changing its seeds, `makeSequence`, `shuffled` or the board layout code changes that day's challenge for people who have already played.
+- `src/gags.ts`: the gags between rounds, drawn by `src/cast.ts`; `src/season.ts` picks the hats and `src/letters.ts` animates the title and version. They may only run while no sequence is playing or being recalled, and must respect reduced motion. A new gag also goes into `tour()` in `src/main.ts` and the list in `README.md`.
 - `src/music.ts`: generated background music, one loop per mode, in the same key as the block tones.
 - `src/chart.ts`: the progress chart (SVG) in the History dialog.
 - `pwa-plugin.js`: generates the service worker on build. The dev server has none, so test offline behaviour with `npm run build` and `npm run preview`.
