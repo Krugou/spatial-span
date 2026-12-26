@@ -2,10 +2,14 @@ import '@fontsource-variable/archivo';
 import './style.css';
 import { Sound } from './audio.ts';
 import { blockColor, Board } from './board.ts';
+import {
+  boardRandom, currentStreak, DAILY_MISSES, dailyFinished, dailyLength, dailyMisses, dailySequence, dailySpan, dayDate,
+  dayKey, newDaily, recordDaily, type Daily,
+} from './daily.ts';
 import { ProgressChart, progress } from './chart.ts';
 import { advanceChain, chainTiming, extend, LIVES, newChain, START_CHAIN, type Chain } from './chain.ts';
 import {
-  applyLang, detectLang, formatDate, formatNumber, formatPercent, getLang, t, type Key,
+  applyLang, detectLang, formatDate, formatFullDay, formatNumber, formatPercent, getLang, t, type Key,
 } from './i18n.ts';
 import { Music } from './music.ts';
 import {
@@ -44,8 +48,30 @@ let run = 0;
 let interrupted = false;
 
 const colorMode = () => saved.mode === 'color';
-const practising = () => !colorMode() && saved.practice;
-const reversed = () => !colorMode() && saved.direction === 'reverse';
+const classicMode = () => saved.mode === 'classic';
+const dailyMode = () => saved.mode === 'daily';
+const practising = () => classicMode() && saved.practice;
+const reversed = () => classicMode() && saved.direction === 'reverse';
+
+const today = () => dayKey(new Date());
+/** A round in progress keeps its own date, even past midnight. */
+const currentDaily = (): Daily =>
+  phase !== 'idle' || saved.daily.day === today() ? saved.daily : newDaily(today());
+
+function introKey(): Key {
+  if (colorMode()) return 'introColor';
+  if (dailyMode()) {
+    const d = currentDaily();
+    return dailyFinished(d) ? 'introDailyDone' : d.results.length ? 'introDailyResume' : 'introDaily';
+  }
+  return saved.practice ? 'introPractice' : reversed() ? 'introReverse' : 'introForward';
+}
+
+function startKey(): Key {
+  if (!dailyMode()) return practising() ? 'startPractice' : 'start';
+  const d = currentDaily();
+  return dailyFinished(d) ? 'showResult' : d.results.length ? 'resumeDaily' : 'start';
+}
 
 async function wait(ms: number, id: number) {
   await new Promise((r) => setTimeout(r, ms));
@@ -56,23 +82,28 @@ async function wait(ms: number, id: number) {
 
 function render() {
   const idle = phase === 'idle';
-  if (idle) {
-    status = colorMode()
-      ? 'introColor'
-      : saved.practice ? 'introPractice' : reversed() ? 'introReverse' : 'introForward';
-  }
+  if (idle) status = introKey();
   const text = t(status);
   if ($('status').textContent !== text) $('status').textContent = text;
   $('status').dataset.tone = status.startsWith('miss') ? 'miss' : status === 'correct' || status === 'chooseNext' ? 'good' : '';
 
   $('label-best').textContent = t(colorMode() ? 'bestScore' : 'best');
-  $('label-accuracy').textContent = t(colorMode() ? 'score' : 'accuracy');
-  $('label-drops').textContent = t(colorMode() ? 'lives' : 'drops');
+  $('label-accuracy').textContent = t(colorMode() ? 'score' : dailyMode() ? 'streak' : 'accuracy');
+  $('label-drops').textContent = t(classicMode() ? 'drops' : 'lives');
   if (colorMode()) {
     $('stat-length').textContent = String(idle ? START_CHAIN : sequence.length);
     $('stat-best').textContent = saved.bestScore ? formatNumber(saved.bestScore) : '–';
     $('stat-accuracy').textContent = formatNumber(chain.score);
-    renderLives();
+    renderLives(chain.lives, LIVES);
+  } else if (dailyMode()) {
+    const d = currentDaily();
+    // During feedback the round is already counted, so show the length just played.
+    $('stat-length').textContent = String(
+      dailyFinished(d) ? dailySpan(d) || '–' : idle ? dailyLength(d) : sequence.length,
+    );
+    $('stat-best').textContent = String(saved.dailyStats.best || '–');
+    $('stat-accuracy').textContent = String(currentStreak(saved.dailyStats, today()));
+    renderLives(DAILY_MISSES - dailyMisses(d), DAILY_MISSES);
   } else {
     // While choosing, show the length just recalled rather than the one on offer.
     $('stat-length').textContent = String(phase === 'choose' ? sequence.length : stairs.length);
@@ -89,10 +120,11 @@ function render() {
   $('stay').hidden = $('longer').hidden = !choosing;
   $('replay').hidden = !practising() || choosing;
   $<HTMLButtonElement>('replay').disabled = phase !== 'recall' || replayUsed;
-  $('start').textContent = t(practising() ? 'startPractice' : 'start');
+  $('start').textContent = t(startKey());
+  $('end').textContent = t(dailyMode() ? 'leaveDaily' : 'end');
   $<HTMLInputElement>('practice').checked = saved.practice;
   $<HTMLInputElement>('shift').checked = saved.shift;
-  for (const el of document.querySelectorAll<HTMLElement>('.classic-only')) el.hidden = colorMode();
+  for (const el of document.querySelectorAll<HTMLElement>('.classic-only')) el.hidden = !classicMode();
   for (const el of document.querySelectorAll<HTMLInputElement>('[data-keys]')) el.checked = saved.keys;
   for (const b of document.querySelectorAll<HTMLElement>('button[data-mode]')) {
     b.setAttribute('aria-pressed', String(b.dataset.mode === saved.mode));
@@ -105,6 +137,7 @@ function render() {
   for (const b of document.querySelectorAll<HTMLElement>('[data-lang]')) {
     b.setAttribute('aria-pressed', String(b.dataset.lang === getLang()));
   }
+  $('version').textContent = t('version', { v: __APP_VERSION__ });
   renderPips();
   board.lock(phase !== 'recall');
 }
@@ -119,13 +152,13 @@ function renderTheme() {
   document.querySelector('meta[name="theme-color"]')!.setAttribute('content', colorMode() ? backdrop : '#1b1e26');
 }
 
-function renderLives() {
+function renderLives(lives: number, total: number) {
   const text = document.createElement('span');
   text.className = 'sr-only';
-  text.textContent = t('livesLeft', { n: chain.lives, total: LIVES });
-  const hearts = Array.from({ length: LIVES }, (_, i) => {
+  text.textContent = t('livesLeft', { n: lives, total });
+  const hearts = Array.from({ length: total }, (_, i) => {
     const heart = document.createElement('i');
-    heart.className = i < chain.lives ? 'heart' : 'heart lost';
+    heart.className = i < lives ? 'heart' : 'heart lost';
     return heart;
   });
   $('stat-drops').replaceChildren(text, ...hearts);
@@ -165,6 +198,15 @@ function start(viaKeyboard = false) {
     while (sequence.length < START_CHAIN) sequence = extend(sequence, board.count);
     board.clear();
     void playback(++run);
+  } else if (dailyMode()) {
+    saved.daily = currentDaily();
+    if (dailyFinished(saved.daily)) {
+      showResult();
+      return;
+    }
+    // One layout for the whole day, whatever the Move blocks setting says.
+    board.arrange(true, boardRandom(saved.daily.day));
+    nextDailyRound(++run);
   } else {
     void nextRound();
   }
@@ -178,6 +220,11 @@ async function nextRound() {
   sequence = makeSequence(stairs.length, board.count);
   replayUsed = false;
   await playback(id);
+}
+
+function nextDailyRound(id: number) {
+  sequence = dailySequence(saved.daily, board.count);
+  void playback(id);
 }
 
 async function playback(id: number, message: Key = 'watch') {
@@ -255,8 +302,30 @@ async function finishColorRound(ok: boolean, tapped: number, expected: number) {
   await playback(id, 'grow');
 }
 
+async function finishDailyRound(ok: boolean, tapped: number, expected: number) {
+  const id = ++run;
+  // Saved before the feedback, so reloading cannot take a miss back.
+  saved.daily = { ...saved.daily, results: [...saved.daily.results, ok] };
+  const over = dailyFinished(saved.daily);
+  if (over) {
+    beatBest = dailySpan(saved.daily) > saved.dailyStats.best;
+    saved.dailyStats = recordDaily(saved.dailyStats, saved.daily);
+  }
+  save(saved);
+
+  if (ok) {
+    setPhase('feedback', 'correct');
+    if (!(await wait(380, id))) return;
+    sound.success();
+    if (!(await wait(720, id))) return;
+  } else if (!(await showMiss(over ? 'missEnd' : 'missRetry', tapped, expected, id))) return;
+  if (over) finishSession();
+  else nextDailyRound(id);
+}
+
 async function finishRound(ok: boolean, tapped = -1, expected = -1) {
   if (colorMode()) return finishColorRound(ok, tapped, expected);
+  if (dailyMode()) return finishDailyRound(ok, tapped, expected);
   const id = ++run;
   const before = stairs;
   stairs = advance(before, ok);
@@ -304,8 +373,10 @@ function finishSession() {
   interrupted = false;
   board.clear();
   const s = stairs;
-  const record = colorMode() ? chain.rounds > 0 : !saved.practice && s.rounds > 0;
-  if (record && !colorMode()) {
+  const record = colorMode()
+    ? chain.rounds > 0
+    : dailyMode() ? dailyFinished(saved.daily) : !saved.practice && s.rounds > 0;
+  if (record && classicMode()) {
     addSession(saved, {
       at: Date.now(),
       direction: saved.direction,
@@ -323,8 +394,7 @@ function finishSession() {
   chain = newChain();
   setPhase('idle');
   if (record) {
-    renderResult();
-    $<HTMLDialogElement>('result').showModal();
+    showResult();
   } else {
     $('start').focus({ preventScroll: true });
   }
@@ -333,10 +403,18 @@ function finishSession() {
 let shown: Staircase = stairs;
 let shownChain: Chain = chain;
 
+function showResult() {
+  renderResult();
+  $<HTMLDialogElement>('result').showModal();
+}
+
 function renderResult() {
   const color = colorMode();
+  const daily = dailyMode();
   const limit = threshold(shown);
-  $('result-title').textContent = t(color ? 'gameOver' : 'resultTitle');
+  $('result-title').textContent = daily
+    ? t('dailyTitle', { date: formatFullDay(dayDate(saved.daily.day)) })
+    : t(color ? 'gameOver' : 'resultTitle');
   $('result-best').textContent = t(color ? 'newBestScore' : 'newBest');
   $('result-best').hidden = !beatBest;
   const figures: [Key, string][] = color
@@ -344,6 +422,12 @@ function renderResult() {
         ['score', formatNumber(shownChain.score)],
         ['longestChain', String(shownChain.longest || '–')],
         ['bestScore', formatNumber(saved.bestScore)],
+      ]
+    : daily
+    ? [
+        ['maxSpan', String(dailySpan(saved.daily) || '–')],
+        ['streak', String(currentStreak(saved.dailyStats, saved.daily.day))],
+        ['best', String(saved.dailyStats.best || '–')],
       ]
     : [
         ['maxSpan', String(shown.maxSpan || '–')],
@@ -354,8 +438,45 @@ function renderResult() {
     $(`label-result-${i + 1}`).textContent = t(label);
     $(`result-${i + 1}`).textContent = value;
   });
-  $('result-drops').hidden = color || !shown.drops.length;
+  $('again').hidden = daily;
+  $('share').hidden = $('result-marks').hidden = $('result-next').hidden = !daily;
+  $('share').textContent = t('share');
+  if (daily) {
+    const missed = dailyMisses(saved.daily);
+    $('result-marks').setAttribute('aria-label', t('roundMarks', { n: saved.daily.results.length - missed, missed }));
+    $('result-marks').replaceChildren(
+      ...saved.daily.results.map((ok) => {
+        const mark = document.createElement('i');
+        mark.textContent = ok ? '✓' : '✕';
+        mark.classList.toggle('missed', !ok);
+        return mark;
+      }),
+    );
+  }
+  $('result-drops').hidden = !classicMode() || !shown.drops.length;
   $('result-drops').textContent = t('missedTwice', { list: shown.drops.join(', ') });
+}
+
+/** Lengths and marks only, so sharing gives nothing away. */
+async function shareDaily() {
+  const d = saved.daily;
+  const text = [
+    `${document.title} · ${t('dailyTitle', { date: formatFullDay(dayDate(d.day)) })}`,
+    t('shareText', { span: dailySpan(d) || '–', streak: currentStreak(saved.dailyStats, d.day) }),
+    d.results.map((ok) => (ok ? '✅' : '❌')).join(''),
+    location.origin + location.pathname,
+  ].join('\n');
+  try {
+    // Phones get their share sheet; elsewhere the text goes to the clipboard.
+    if (matchMedia('(pointer: coarse)').matches && 'share' in navigator) {
+      await navigator.share({ text });
+    } else {
+      await navigator.clipboard.writeText(text);
+      $('share').textContent = t('copied');
+    }
+  } catch (e) {
+    if ((e as Error).name !== 'AbortError') $('share').textContent = t('shareFailed');
+  }
 }
 
 const chart = new ProgressChart($('chart'), $('chart-tip'));
@@ -379,12 +500,15 @@ function renderHistory() {
   $('best-forward').textContent = String(saved.best.forward || '–');
   $('best-reverse').textContent = String(saved.best.reverse || '–');
   $('total-accuracy').textContent = formatPercent(saved.correct, saved.rounds);
+  $('daily-best').textContent = String(saved.dailyStats.best || '–');
+  $('daily-streak').textContent = String(currentStreak(saved.dailyStats, today()));
+  $('daily-played').textContent = String(saved.dailyStats.played);
   $('best-score').textContent = saved.bestScore ? formatNumber(saved.bestScore) : '–';
   $('best-chain').textContent = String(saved.bestChain || '–');
   const empty = !saved.history.length;
   $('no-history').hidden = !empty;
   $('history-table').hidden = empty;
-  $('clear').hidden = empty && !saved.rounds && !saved.bestScore;
+  $('clear').hidden = empty && !saved.rounds && !saved.bestScore && !saved.daily.results.length && !saved.dailyStats.played;
   $('clear').textContent = t(clearArmed ? 'clearConfirm' : 'clear');
   $('history-rows').replaceChildren(
     ...saved.history.map((s) => {
@@ -422,7 +546,11 @@ function resume() {
 document.addEventListener('visibilitychange', () => {
   sound.pause(document.hidden);
   if (document.hidden) interrupt();
-  else resume();
+  else {
+    resume();
+    // A new daily challenge may have arrived in the meantime.
+    if (phase === 'idle') render();
+  }
 });
 
 // The result dialog can open by timer; dialogs opened by the player pause playback.
@@ -446,6 +574,7 @@ $('again').addEventListener('click', (e) => {
   $<HTMLDialogElement>('result').close();
   start(e.detail === 0);
 });
+$('share').addEventListener('click', () => void shareDaily());
 $('end').addEventListener('click', finishSession);
 $('stay').addEventListener('click', (e) => choose(false, e.detail === 0));
 $('longer').addEventListener('click', (e) => choose(true, e.detail === 0));

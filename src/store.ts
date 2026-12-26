@@ -1,5 +1,7 @@
+import type { Daily, DailyStats } from './daily.ts';
+
 export type Direction = 'forward' | 'reverse';
-export type Mode = 'classic' | 'color';
+export type Mode = 'classic' | 'color' | 'daily';
 export type Lang = 'en' | 'fi';
 
 export interface Session {
@@ -23,6 +25,9 @@ export interface Saved {
   best: Record<Direction, number>;
   bestScore: number;
   bestChain: number;
+  /** The latest daily challenge, finished or not. */
+  daily: Daily;
+  dailyStats: DailyStats;
   correct: number;
   rounds: number;
   history: Session[];
@@ -43,12 +48,15 @@ const defaults = (): Saved => ({
   best: { forward: 0, reverse: 0 },
   bestScore: 0,
   bestChain: 0,
+  daily: { day: '', results: [] },
+  dailyStats: { last: '', streak: 0, best: 0, played: 0 },
   correct: 0,
   rounds: 0,
   history: [],
 });
 
 const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+const day = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) ? v : '');
 
 export function load(): Saved {
   const d = defaults();
@@ -59,7 +67,7 @@ export function load(): Saved {
       lang: raw.lang === 'en' || raw.lang === 'fi' ? raw.lang : null,
       sound: raw.sound !== false,
       music: raw.music !== false,
-      mode: raw.mode === 'color' ? 'color' : 'classic',
+      mode: raw.mode === 'color' || raw.mode === 'daily' ? raw.mode : 'classic',
       keys: raw.keys === true,
       direction: raw.direction === 'reverse' ? 'reverse' : 'forward',
       practice: raw.practice === true,
@@ -67,6 +75,16 @@ export function load(): Saved {
       best: { forward: count(raw.best?.forward), reverse: count(raw.best?.reverse) },
       bestScore: count(raw.bestScore),
       bestChain: count(raw.bestChain),
+      daily: {
+        day: day(raw.daily?.day),
+        results: Array.isArray(raw.daily?.results) ? raw.daily.results.map((r) => r === true) : [],
+      },
+      dailyStats: {
+        last: day(raw.dailyStats?.last),
+        streak: count(raw.dailyStats?.streak),
+        best: count(raw.dailyStats?.best),
+        played: count(raw.dailyStats?.played),
+      },
       correct: count(raw.correct),
       rounds: count(raw.rounds),
       history: (Array.isArray(raw.history) ? raw.history : [])
@@ -100,5 +118,7 @@ export function addSession(s: Saved, session: Session) {
 
 export function clearResults(s: Saved) {
   const d = defaults();
-  Object.assign(s, { best: d.best, bestScore: 0, bestChain: 0, correct: 0, rounds: 0, history: [] });
+  Object.assign(s, {
+    best: d.best, bestScore: 0, bestChain: 0, daily: d.daily, dailyStats: d.dailyStats, correct: 0, rounds: 0, history: [],
+  });
 }

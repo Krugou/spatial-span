@@ -8,6 +8,22 @@ const en = {
   mode: 'Game mode',
   classic: 'Classic',
   color: 'Color chain',
+  daily: 'Daily',
+  dailyTitle: 'Daily challenge, {date}',
+  introDaily: 'One try a day, the same for everyone. Ends at the third miss.',
+  introDailyResume: 'Your challenge is waiting where you left it.',
+  introDailyDone: 'Done for today. The next one comes at midnight.',
+  resumeDaily: 'Continue',
+  showResult: 'Show result',
+  leaveDaily: 'Continue later',
+  streak: 'Day streak',
+  daysPlayed: 'Days played',
+  roundMarks: 'Rounds: {n} correct, {missed} missed',
+  share: 'Share result',
+  copied: 'Copied',
+  shareFailed: 'Could not share',
+  shareText: 'Longest span {span}, day streak {streak}',
+  version: 'Version {v}',
   score: 'Score',
   bestScore: 'Best score',
   lives: 'Lives',
@@ -73,6 +89,7 @@ const en = {
   help3: 'A session ends after the third step-down. Your longest span is the most blocks you recalled. The threshold averages the length just below each double miss.',
   help4: 'Practice goes on until you stop, lets you replay each sequence once, and leaves your results alone.',
   helpColor: 'Color chain keeps the same sequence and adds one block each round, a little faster every time. A miss costs one of three lives. Longer chains score more, and every three correct rounds in a row raise the multiplier.',
+  helpDaily: 'The daily challenge gives everyone the same blocks and sequences for the day, always recalled forward. It starts at 3 blocks, grows by one after each correct round, and ends at the third miss. Finish it on consecutive days to build a streak.',
   helpKeys: 'Keyboard mode puts a letter on every block. Press that letter to tap the block, or Esc to end the session. The letters follow the rows of the keyboard.',
   help5: 'With a keyboard, move between blocks with the arrow keys and tap with Space or Enter.',
   disclaimer: 'This is a game based on the Corsi block-tapping task, not a clinical test. Results stay in this browser.',
@@ -88,6 +105,22 @@ const fi: Record<Key, string> = {
   mode: 'Pelitila',
   classic: 'Klassinen',
   color: 'Väriketju',
+  daily: 'Päivän peli',
+  dailyTitle: 'Päivän peli {date}',
+  introDaily: 'Yksi yritys päivässä, kaikille sama. Peli päättyy kolmanteen virheeseen.',
+  introDailyResume: 'Päivän peli odottaa siinä, mihin jäit.',
+  introDailyDone: 'Tämän päivän peli on pelattu. Seuraava tulee keskiyöllä.',
+  resumeDaily: 'Jatka',
+  showResult: 'Näytä tulos',
+  leaveDaily: 'Jatka myöhemmin',
+  streak: 'Päiväputki',
+  daysPlayed: 'Pelattuja päiviä',
+  roundMarks: 'Kierrokset: {n} oikein, {missed} väärin',
+  share: 'Jaa tulos',
+  copied: 'Kopioitu',
+  shareFailed: 'Jakaminen ei onnistunut',
+  shareText: 'Pisin sarja {span}, päiväputki {streak}',
+  version: 'Versio {v}',
   score: 'Pisteet',
   bestScore: 'Piste-ennätys',
   lives: 'Elämät',
@@ -153,6 +186,7 @@ const fi: Record<Key, string> = {
   help3: 'Peli päättyy kolmanteen pudotukseen. Pisin sarja on suurin määrä palikoita, jonka muistit oikein. Kynnys on keskiarvo pituuksista, jotka ovat yhtä lyhyempiä kuin ne, joilla teit kaksi virhettä.',
   help4: 'Harjoittelu jatkuu, kunnes lopetat sen. Voit katsoa jokaisen sarjan kerran uudelleen, eikä harjoittelu vaikuta tuloksiisi.',
   helpColor: 'Väriketjussa sama sarja jatkuu: joka kierroksella tulee yksi palikka lisää ja tahti hieman kiihtyy. Virhe vie yhden kolmesta elämästä. Pidemmästä ketjusta saa enemmän pisteitä, ja joka kolmas peräkkäinen oikea kierros kasvattaa kerrointa.',
+  helpDaily: 'Päivän pelissä kaikilla on samat palikat ja sarjat, ja ne toistetaan aina etuperin. Aloitat kolmesta palikasta, jokainen oikea kierros lisää yhden ja kolmas virhe päättää pelin. Kun pelaat loppuun peräkkäisinä päivinä, päiväputkesi kasvaa.',
   helpKeys: 'Näppäimistötilassa jokaisessa palikassa on kirjain. Napauta palikkaa painamalla sen kirjainta tai lopeta peli Esc-näppäimellä. Kirjaimet ovat samassa järjestyksessä kuin näppäimistön riveillä.',
   help5: 'Näppäimistöllä siirryt palikasta toiseen nuolinäppäimillä ja napautat välilyönnillä tai Enterillä.',
   disclaimer: 'Tämä on Corsin palikkatehtävään perustuva peli, ei kliininen testi. Tulokset pysyvät tässä selaimessa.',
@@ -196,6 +230,9 @@ export const formatPercent = (part: number, whole: number) =>
 
 export const formatDay = (at: number) =>
   new Intl.DateTimeFormat(current === 'fi' ? 'fi-FI' : 'en-GB', { day: 'numeric', month: 'numeric' }).format(at);
+
+export const formatFullDay = (at: Date) =>
+  new Intl.DateTimeFormat(current === 'fi' ? 'fi-FI' : 'en-GB', { day: 'numeric', month: 'numeric', year: 'numeric' }).format(at);
 
 export const formatDate = (at: number) =>
   new Intl.DateTimeFormat(current === 'fi' ? 'fi-FI' : 'en-GB', {

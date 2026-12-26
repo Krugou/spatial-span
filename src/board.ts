@@ -75,16 +75,16 @@ const FIXED: Slot[] = (
   ] as const
 ).map(([col, row, dx, dy]) => ({ col, row, dx, dy }));
 
-function randomSlots(): Slot[] {
-  const count = MIN_BLOCKS + Math.floor(Math.random() * (MAX_BLOCKS - MIN_BLOCKS + 1));
-  const cells = shuffled(Array.from({ length: 12 }, (_, i) => i)).slice(0, count);
+function randomSlots(rnd: () => number): Slot[] {
+  const count = MIN_BLOCKS + Math.floor(rnd() * (MAX_BLOCKS - MIN_BLOCKS + 1));
+  const cells = shuffled(Array.from({ length: 12 }, (_, i) => i), rnd).slice(0, count);
   return cells
     .sort((a, b) => a - b)
     .map((c) => ({
       col: c % 4,
       row: Math.floor(c / 4),
-      dx: Math.random() * 2 - 1,
-      dy: Math.random() * 2 - 1,
+      dx: rnd() * 2 - 1,
+      dy: rnd() * 2 - 1,
     }));
 }
 
@@ -152,8 +152,8 @@ export class Board {
     });
   }
 
-  arrange(shift: boolean) {
-    this.slots = shift ? randomSlots() : FIXED;
+  arrange(shift: boolean, rnd: () => number = Math.random) {
+    this.slots = shift ? randomSlots(rnd) : FIXED;
     this.place(this.calm.matches);
   }
 

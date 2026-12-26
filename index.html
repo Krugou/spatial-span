@@ -6,13 +6,13 @@
     <meta name="theme-color" content="#1b1e26" />
     <meta name="description" content="A Corsi block-tapping game. Watch the blocks light up, then tap them back in order." />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-    <title>Spatial Span</title>
+    <title>Krugou's Spatial Span</title>
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
     <div id="app">
       <header>
-        <h1>Spatial Span</h1>
+        <h1>Krugou's Spatial Span</h1>
         <div class="tools">
           <div class="segmented small" role="group" data-i18n-label="language">
             <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
@@ -49,6 +49,7 @@
           <div class="segmented" role="group" data-i18n-label="mode">
             <button type="button" data-mode="classic" data-i18n="classic"></button>
             <button type="button" data-mode="color" data-i18n="color"></button>
+            <button type="button" data-mode="daily" data-i18n="daily"></button>
           </div>
           <div class="segmented classic-only" role="group" data-i18n-label="direction">
             <button type="button" data-direction="forward" data-i18n="forward"></button>
@@ -63,7 +64,7 @@
           <button type="button" class="secondary" id="stay" data-i18n="stay"></button>
           <button type="button" class="primary" id="longer" data-i18n="longer"></button>
           <button type="button" class="secondary" id="replay" data-i18n="replay"></button>
-          <button type="button" class="secondary" id="end" data-i18n="end"></button>
+          <button type="button" class="secondary" id="end"></button>
         </div>
       </footer>
     </div>
@@ -77,9 +78,12 @@
         <div><dt id="label-result-3"></dt><dd id="result-3"></dd></div>
       </dl>
       <p id="result-drops"></p>
+      <p id="result-marks" role="img"></p>
+      <p id="result-next" data-i18n="introDailyDone"></p>
       <div class="actions">
         <button type="button" class="secondary" data-close data-i18n="close"></button>
         <button type="button" class="primary" id="again" data-i18n="again"></button>
+        <button type="button" class="primary" id="share"></button>
       </div>
     </dialog>
 
@@ -89,6 +93,12 @@
         <div><dt><span data-i18n="best"></span><br /><span data-i18n="forward"></span></dt><dd id="best-forward"></dd></div>
         <div><dt><span data-i18n="best"></span><br /><span data-i18n="reverse"></span></dt><dd id="best-reverse"></dd></div>
         <div><dt><br /><span data-i18n="accuracy"></span></dt><dd id="total-accuracy"></dd></div>
+      </dl>
+      <h3 data-i18n="daily"></h3>
+      <dl class="figures">
+        <div><dt data-i18n="maxSpan"></dt><dd id="daily-best"></dd></div>
+        <div><dt data-i18n="streak"></dt><dd id="daily-streak"></dd></div>
+        <div><dt data-i18n="daysPlayed"></dt><dd id="daily-played"></dd></div>
       </dl>
       <h3 data-i18n="color"></h3>
       <dl class="figures">
@@ -144,12 +154,14 @@
       <p data-i18n="help3"></p>
       <p data-i18n="help4"></p>
       <p data-i18n="helpColor"></p>
+      <p data-i18n="helpDaily"></p>
       <p data-i18n="helpKeys"></p>
       <label class="switch"><input type="checkbox" role="switch" data-keys /><span data-i18n="keys"></span></label>
       <p data-i18n="help5"></p>
       <p data-i18n="installHelp"></p>
       <button type="button" class="secondary" id="install" data-i18n="install" hidden></button>
       <p class="muted" data-i18n="disclaimer"></p>
+      <p class="muted"><a id="version" href="https://github.com/Krugou/spatial-span/releases" target="_blank" rel="noopener"></a></p>
       <div class="actions"><button type="button" class="primary" data-close data-i18n="close"></button></div>
     </dialog>
   </body>
