@@ -13,8 +13,12 @@
     "@fontsource-variable/archivo": "^5.3.1"
   },
   "devDependencies": {
+    "@semantic-release/npm": "file:./tools/no-npm-publish",
     "semantic-release": "^26.0.3",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
+  },
+  "overrides": {
+    "@semantic-release/npm": "$@semantic-release/npm"
   }
 }
